@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เรียน Rust IoT ด้วย ESP32-CAM (OV5640) — คู่มือสำหรับมือใหม่</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1f2328; --muted: #5d6670; --line: #e3e0d8;
+    --card: #ffffff; --code-bg: #f3f1ec; --accent: #b4462b; --accent-soft: #fbe9e3;
+    --ok: #1f7a4d; --warn: #9a6400; --warn-soft: #fff4dc; --info-soft: #e8f1fb; --info: #1f5f9e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --fg: #e6e6e3; --muted: #9aa3ad; --line: #2c3036;
+      --card: #1c1f23; --code-bg: #23272d; --accent: #ef8a6b; --accent-soft: #3a2420;
+      --ok: #5fcf96; --warn: #f0b955; --warn-soft: #34291a; --info-soft: #1a2838; --info: #7db6ec;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: "Sarabun", "Noto Sans Thai", "Leelawadee UI", "Segoe UI", sans-serif;
+    font-size: 17px; line-height: 1.75;
+  }
+  .layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
+  nav.toc {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 28px 18px; border-right: 1px solid var(--line); font-size: 15px;
+  }
+  nav.toc .brand { font-weight: 700; margin-bottom: 14px; line-height: 1.4; }
+  nav.toc ol { padding-left: 20px; margin: 0; }
+  nav.toc li { margin: 4px 0; }
+  nav.toc a { color: var(--fg); text-decoration: none; }
+  nav.toc a:hover { color: var(--accent); }
+  main { padding: 36px 48px 120px; min-width: 0; }
+  h1 { font-size: 2.1em; line-height: 1.3; margin: 0 0 8px; }
+  .subtitle { color: var(--muted); margin-top: 0; }
+  h2 {
+    font-size: 1.55em; margin: 64px 0 12px; padding-top: 12px;
+    border-top: 2px solid var(--line); line-height: 1.35;
+  }
+  h2 .num { color: var(--accent); margin-right: 8px; }
+  h3 { font-size: 1.18em; margin: 30px 0 8px; }
+  p { margin: 10px 0; }
+  a { color: var(--info); }
+  code {
+    font-family: "Cascadia Code", "Consolas", "JetBrains Mono", monospace; font-size: .88em;
+    background: var(--code-bg); padding: 1px 6px; border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto; line-height: 1.55; font-size: 14.5px;
+  }
+  pre code { background: none; padding: 0; font-size: 1em; }
+  pre .c { color: var(--muted); font-style: italic; }      /* comment */
+  pre .k { color: var(--accent); font-weight: 600; }       /* keyword */
+  pre .p { color: var(--ok); }                             /* prompt / string */
+  .file { font-size: 13px; color: var(--muted); margin: 18px 0 -6px; font-family: monospace; }
+  .box { border-radius: 8px; padding: 12px 16px; margin: 16px 0; border-left: 4px solid; }
+  .box.tip { background: var(--info-soft); border-color: var(--info); }
+  .box.warn { background: var(--warn-soft); border-color: var(--warn); }
+  .box.key { background: var(--accent-soft); border-color: var(--accent); }
+  .box b:first-child { display: block; margin-bottom: 2px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 15.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); }
+  td code { white-space: nowrap; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 42px; margin: 14px 0; }
+  .steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: 2px;
+    width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-size: 14px; font-weight: 700;
+  }
+  figure { margin: 18px 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: 14px; text-align: center; margin-top: 6px; }
+  .svg-box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  .svg-main { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .svg-t { fill: var(--fg); font-size: 14px; font-family: monospace; }
+  .svg-s { fill: var(--muted); font-size: 12px; }
+  .svg-line { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+  .svg-head { fill: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+  .card h4 { margin: 0 0 4px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 24px 18px 80px; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc">
+  <div class="brand">📘 Rust IoT ด้วย ESP32-CAM</div>
+  <ol>
+    <li><a href="#overview">ภาพรวมและสิ่งที่จะได้เรียน</a></li>
+    <li><a href="#hardware">รู้จักบอร์ดของเรา</a></li>
+    <li><a href="#setup">ติดตั้งเครื่องมือ</a></li>
+    <li><a href="#new-project">สร้างโปรเจกต์ใหม่</a></li>
+    <li><a href="#flash">คอมไพล์และอัปโหลดเฟิร์มแวร์</a></li>
+    <li><a href="#rust-basics">Rust ที่ต้องรู้สำหรับ IoT</a></li>
+    <li><a href="#design">คิดและออกแบบโมดูล</a></li>
+    <li><a href="#modules">วิธีสร้างโมดูลใน Rust</a></li>
+    <li><a href="#walk">อ่านโค้ดทีละโมดูล</a></li>
+    <li><a href="#main">เชื่อมทุกโมดูลใน main.rs</a></li>
+    <li><a href="#debug">เทคนิคหาปัญหาฮาร์ดแวร์</a></li>
+    <li><a href="#exercise">แบบฝึกหัด</a></li>
+    <li><a href="#cheat">สรุปคำสั่ง (Cheat sheet)</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<h1>เรียนเขียน Rust IoT ด้วย ESP32-CAM (OV5640)</h1>
+<p class="subtitle">คู่มือสำหรับมือใหม่ — สร้างกล้องสตรีมภาพผ่าน Wi-Fi พร้อมหน้าเว็บตั้งค่า Wi-Fi (Captive Portal) โดยอิงจากโปรเจกต์จริง <code>learn00</code></p>
+
+<!-- =============================================================== -->
+<h2 id="overview"><span class="num">1</span>ภาพรวมและสิ่งที่จะได้เรียน</h2>
+
+<p>เมื่ออ่านจบ คุณจะเข้าใจว่าโปรเจกต์ <code>learn00</code> ทำงานอย่างไร และสร้างโปรเจกต์แบบนี้ได้เองตั้งแต่ศูนย์:</p>
+<ul>
+  <li>ติดตั้งเครื่องมือ Rust สำหรับ ESP32 บน Windows</li>
+  <li>สร้างโปรเจกต์ คอมไพล์ และอัปโหลดเฟิร์มแวร์ลงบอร์ด</li>
+  <li>คิดแบ่งงานเป็น <b>โมดูล</b> (module) — แต่ละไฟล์ทำหน้าที่เดียว</li>
+  <li>เชื่อมโมดูลทั้งหมดเข้าด้วยกันใน <code>main.rs</code></li>
+  <li>ใช้กล้อง, Wi-Fi, หน่วยความจำแฟลช (NVS), เว็บเซิร์ฟเวอร์ และ DNS</li>
+</ul>
+
+<p>สิ่งที่เฟิร์มแวร์ทำได้ตอนนี้:</p>
+<table>
+  <tr><th>ฟีเจอร์</th><th>อยู่ในไฟล์</th></tr>
+  <tr><td>เริ่มกล้อง OV5640 ด้วยผังขาที่วัดจากบอร์ดจริง</td><td><code>camera.rs</code></td></tr>
+  <tr><td>จำชื่อและรหัส Wi-Fi ไว้ในแฟลช (ไม่หายเมื่อรีบูต)</td><td><code>wifi_store.rs</code></td></tr>
+  <tr><td>เชื่อมต่อ Wi-Fi ลองใหม่ 5 ครั้ง และต่อใหม่อัตโนมัติเมื่อหลุด</td><td><code>wifi.rs</code></td></tr>
+  <tr><td>ถ้าต่อไม่ได้ เปิด Hotspot <code>ESP32-CAM-Setup</code> + หน้าเว็บตั้งค่า</td><td><code>captive_portal.rs</code></td></tr>
+  <tr><td>หน้าเว็บหลัก (พอร์ต 80) และสตรีมภาพ MJPEG (พอร์ต 81)</td><td><code>http_server.rs</code></td></tr>
+  <tr><td>ลำดับการบูต — เชื่อมทุกอย่างเข้าด้วยกัน</td><td><code>main.rs</code></td></tr>
+</table>
+
+<div class="box tip"><b>วิธีอ่านคู่มือนี้</b>
+อ่านบท 2–5 ให้ครบก่อน (ติดตั้งและอัปโหลดให้ได้) แล้วค่อยอ่านบท 6–10 พร้อมเปิดไฟล์โค้ดจริงใน VS Code ไปด้วย ลองแก้โค้ดเล็กๆ แล้วอัปโหลดดูผลทุกครั้ง — วิธีนี้เรียนเร็วที่สุด</div>
+
+<!-- =============================================================== -->
+<h2 id="hardware"><span class="num">2</span>รู้จักบอร์ดของเรา</h2>
+
+<div class="grid2">
+  <div class="card"><h4>ชิปและหน่วยความจำ</h4>
+    ESP32-D0WDQ6-V3 (2 คอร์, 240 MHz)<br>Flash 8 MB, PSRAM 8 MB (ใช้ได้ 4 MB)<br>USB-C ผ่านชิป CH340
+  </div>
+  <div class="card"><h4>กล้อง</h4>
+    OmniVision OV5640 (5 ล้านพิกเซล)<br>มี JPEG encoder ในตัว<br>คุยผ่าน I2C (SCCB) ที่แอดเดรส <code>0x3C</code>
+  </div>
+</div>
+
+<h3>ผังขากล้อง (วัดจากบอร์ดจริง)</h3>
+<table>
+  <tr><th>สัญญาณ</th><th>GPIO</th><th>หน้าที่</th></tr>
+  <tr><td>POWER / RESET</td><td>5</td><td>ต้องเป็น HIGH กล้องถึงจะทำงาน</td></tr>
+  <tr><td>XCLK</td><td>15</td><td>นาฬิกาที่ ESP32 ส่งให้กล้อง (ใช้ 8 MHz)</td></tr>
+  <tr><td>SDA / SCL</td><td>22 / 23</td><td>สาย I2C สำหรับตั้งค่ารีจิสเตอร์กล้อง</td></tr>
+  <tr><td>VSYNC / HREF / PCLK</td><td>18 / 36 / 26</td><td>สัญญาณบอกจังหวะ เฟรม / แถว / พิกเซล</td></tr>
+  <tr><td>D0–D7</td><td>2, 14, 35, 12, 27, 33, 34, 39</td><td>ข้อมูลภาพ 8 บิต</td></tr>
+</table>
+
+<div class="box warn"><b>บทเรียนสำคัญจากโปรเจกต์นี้</b>
+ไฟล์ <code>Board_Spec.txt</code> บอกว่าใช้ผังขาแบบ AI-Thinker แต่ <b>ผิด</b> สำหรับบอร์ดนี้ เราหาผังขาจริงด้วยโปรแกรมวัด (บทที่ 11) — อย่าเชื่อเอกสารร้อยเปอร์เซ็นต์ ให้วัดจากฮาร์ดแวร์จริงเสมอ</div>
+
+<div class="box warn"><b>ระวัง GPIO 12</b>
+GPIO 12 เป็นทั้งสายข้อมูลกล้อง D3 และขา "strapping" ที่ ESP32 อ่านตอนรีเซ็ตเพื่อเลือกแรงดันแฟลช ถ้ากล้องดึงขานี้เป็น HIGH ตอนรีเซ็ต ชิปจะเลือก 1.8 V แล้วบูตหรืออัปโหลดไม่ได้ (error: <code>Failed to connect to on-device flash</code>) วิธีแก้: <b>ถอด USB → กดปุ่ม GIO0 ค้างไว้ → เสียบ USB → ปล่อย GIO0</b> (ชิปจะรออยู่ในโหมดอัปโหลด กล้องยังไม่เริ่ม) แล้วอัปโหลดด้วย <code>espflash flash --before no-reset ...</code> — การถอดเสียบเฉยๆ ไม่พอ เพราะเฟิร์มแวร์เก่าจะบูตและเปิดกล้องก่อน</div>
+
+<!-- =============================================================== -->
+<h2 id="setup"><span class="num">3</span>ติดตั้งเครื่องมือ (Windows)</h2>
+
+<p>Rust ปกติคอมไพล์ให้ CPU ของ PC แต่ ESP32 ใช้ CPU สถาปัตยกรรม <b>Xtensa</b> จึงต้องมีคอมไพเลอร์พิเศษ และต้องใช้ <b>ESP-IDF</b> (ระบบปฏิบัติการ/ไลบรารีของ Espressif ที่เขียนด้วยภาษา C) ด้วย</p>
+
+<table>
+  <tr><th>เครื่องมือ</th><th>หน้าที่</th></tr>
+  <tr><td><code>rustup</code></td><td>ติดตั้งและจัดการเวอร์ชัน Rust</td></tr>
+  <tr><td><code>espup</code></td><td>ติดตั้ง Rust toolchain ชื่อ <code>esp</code> (รองรับ Xtensa)</td></tr>
+  <tr><td><code>ldproxy</code></td><td>ตัวช่วยลิงก์ (linker) ที่ esp-idf ต้องใช้</td></tr>
+  <tr><td><code>espflash</code></td><td>อัปโหลดเฟิร์มแวร์และเปิด Serial Monitor</td></tr>
+  <tr><td><code>cargo-generate</code></td><td>สร้างโปรเจกต์ใหม่จาก template</td></tr>
+</table>
+
+<ol class="steps">
+  <li><b>ติดตั้ง Rust</b> — ดาวน์โหลด <code>rustup-init.exe</code> จาก <a href="https://rustup.rs">rustup.rs</a> แล้วติดตั้ง (เลือกค่า default) ระหว่างติดตั้งอาจให้ลง Visual Studio Build Tools ด้วย ให้ลงตาม</li>
+  <li><b>ติดตั้งเครื่องมือ ESP</b> — เปิด PowerShell ใหม่แล้วพิมพ์:
+<pre><code><span class="p">PS&gt;</span> cargo install espup
+<span class="p">PS&gt;</span> espup install                 <span class="c"># ลง toolchain "esp" (ใช้เวลาหลายนาที)</span>
+<span class="p">PS&gt;</span> cargo install ldproxy
+<span class="p">PS&gt;</span> cargo install espflash
+<span class="p">PS&gt;</span> cargo install cargo-generate</code></pre></li>
+  <li><b>ติดตั้ง Python และ Git</b> — ESP-IDF ต้องใช้ทั้งคู่ตอน build ครั้งแรก (ดาวน์โหลดจาก python.org และ git-scm.com)</li>
+  <li><b>ติดตั้งไดรเวอร์ CH340</b> — ถ้าเสียบบอร์ดแล้วไม่เห็น COM port ใน Device Manager ให้ลงไดรเวอร์ CH340 จาก WCH</li>
+  <li><b>ตรวจสอบ</b>:
+<pre><code><span class="p">PS&gt;</span> rustup toolchain list           <span class="c"># ต้องเห็น "esp"</span>
+<span class="p">PS&gt;</span> espflash board-info             <span class="c"># เสียบบอร์ดแล้ว ต้องเห็น Chip type: esp32</span></code></pre></li>
+</ol>
+
+<div class="box tip"><b>เคล็ดลับ Windows: path ยาวเกินไป</b>
+Windows จำกัดความยาว path ที่ 260 ตัวอักษร แต่ ESP-IDF สร้างไฟล์ลึกมาก โปรเจกต์นี้จึงตั้งให้ไฟล์ build อยู่ที่ <code>C:/t0</code> และ ESP-IDF อยู่ที่ <code>C:\learn00\.embuild</code> (ดูบทถัดไปใน <code>.cargo/config.toml</code>) — ถ้าเจอ error แปลกๆ เรื่อง path ให้ทำแบบเดียวกัน</div>
+
+<!-- =============================================================== -->
+<h2 id="new-project"><span class="num">4</span>สร้างโปรเจกต์ใหม่</h2>
+
+<h3>4.1 สร้างจาก template</h3>
+<pre><code><span class="p">PS&gt;</span> cd C:\GitHub\Rust\Rust_IoT\esp32
+<span class="p">PS&gt;</span> cargo generate esp-rs/esp-idf-template cargo</code></pre>
+<p>โปรแกรมจะถามคำถาม ตอบแบบนี้:</p>
+<table>
+  <tr><th>คำถาม</th><th>คำตอบ</th></tr>
+  <tr><td>Project Name</td><td><code>learn00</code> (หรือชื่ออื่น)</td></tr>
+  <tr><td>MCU</td><td><code>esp32</code></td></tr>
+  <tr><td>Configure advanced template options?</td><td><code>true</code> แล้วเลือก ESP-IDF version (เช่น <code>v5.5</code>)</td></tr>
+</table>
+
+<h3>4.2 โครงสร้างไฟล์</h3>
+<pre><code>learn00/
+├── .cargo/config.toml     <span class="c"># target, runner (คำสั่งอัปโหลด), ตัวแปร ESP-IDF</span>
+├── Cargo.toml             <span class="c"># ชื่อโปรเจกต์ + ไลบรารีที่ใช้ (dependencies)</span>
+├── rust-toolchain.toml    <span class="c"># บังคับใช้ toolchain "esp"</span>
+├── build.rs               <span class="c"># สคริปต์ build ของ ESP-IDF (ไม่ต้องแก้)</span>
+├── sdkconfig.defaults     <span class="c"># ตั้งค่า ESP-IDF เช่น PSRAM, ขนาดแฟลช, stack</span>
+├── bindings.h             <span class="c"># ให้ Rust เรียกฟังก์ชัน C ของไลบรารีกล้อง</span>
+└── src/
+    ├── main.rs            <span class="c"># จุดเริ่มโปรแกรม</span>
+    ├── camera.rs  wifi.rs  wifi_store.rs  captive_portal.rs  http_server.rs
+    └── bin/               <span class="c"># โปรแกรมแยก (diagnostic) รันด้วย --bin</span></code></pre>
+
+<h3>4.3 ไฟล์ตั้งค่าสำคัญ</h3>
+<p class="file">.cargo/config.toml</p>
+<pre><code>[build]
+target = "xtensa-esp32-espidf"
+target-dir = "C:/t0"                 <span class="c"># path สั้น กันปัญหา Windows</span>
+
+[target.'cfg(target_os = "espidf")']
+linker = "ldproxy"
+<span class="c"># คำสั่งที่ "cargo run" จะเรียกหลัง build เสร็จ = อัปโหลด + เปิด monitor</span>
+runner = "espflash flash --baud 115200 --flash-size 8mb --flash-mode dio --monitor"
+
+[env]
+MCU = "esp32"
+ESP_IDF_VERSION = "v5.5.5"
+ESP_IDF_TOOLS_INSTALL_DIR = "custom:C:\\learn00\\.embuild\\espressif"</code></pre>
+
+<p class="file">Cargo.toml (ส่วนสำคัญ)</p>
+<pre><code>[package]
+name = "learn00"
+default-run = "learn00"     <span class="c"># "cargo run" เฉยๆ จะรันโปรแกรมหลัก</span>
+
+[dependencies]
+log = "0.4"                 <span class="c"># info!(), warn!(), error!()</span>
+anyhow = "1.0"              <span class="c"># จัดการ error ง่ายๆ ด้วย Result&lt;T&gt;</span>
+esp-idf-svc = "0.54"        <span class="c"># Wi-Fi, HTTP, NVS, GPIO ... (รวม esp-idf-hal, esp-idf-sys)</span>
+
+<span class="c"># ดึงไลบรารีกล้องของ Espressif (เขียนด้วย C) มาใช้</span>
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "espressif/esp32-camera", version = "2.*" }
+bindings_header = "bindings.h"
+bindings_module = "camera"  <span class="c"># ใช้ใน Rust เป็น esp_idf_svc::sys::camera</span></code></pre>
+
+<p class="file">sdkconfig.defaults (ตัวอย่าง)</p>
+<pre><code>CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192   <span class="c"># Rust ต้องการ stack มากกว่า C</span>
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_SPIRAM=y                         <span class="c"># เปิด PSRAM สำหรับเก็บภาพ</span>
+CONFIG_OV5640_SUPPORT=y                 <span class="c"># เปิดไดรเวอร์กล้อง OV5640</span></code></pre>
+
+<div class="box warn"><b>แก้ sdkconfig.defaults แล้วต้อง build ใหม่หมด</b>
+ถ้าแก้ไฟล์นี้แล้วค่าไม่เปลี่ยน ให้ลบโฟลเดอร์ build (<code>C:/t0</code>) หรือรัน <code>cargo clean</code> แล้ว build ใหม่ (นาน 5–15 นาที)</div>
+
+<!-- =============================================================== -->
+<h2 id="flash"><span class="num">5</span>คอมไพล์และอัปโหลดเฟิร์มแวร์</h2>
+
+<ol class="steps">
+  <li><b>เสียบบอร์ด</b> ด้วยสาย USB-C (ต้องเป็นสายที่ส่งข้อมูลได้ ไม่ใช่สายชาร์จอย่างเดียว)</li>
+  <li><b>คอมไพล์อย่างเดียว</b> (เช็คว่าโค้ดไม่มี error):
+<pre><code><span class="p">PS&gt;</span> cargo build</code></pre>
+  ครั้งแรกจะนานมาก (ดาวน์โหลดและคอมไพล์ ESP-IDF) ครั้งต่อไปเหลือไม่กี่วินาที</li>
+  <li><b>คอมไพล์ + อัปโหลด + เปิด monitor</b> ในคำสั่งเดียว:
+<pre><code><span class="p">PS&gt;</span> cargo run</code></pre>
+  <code>cargo run</code> จะเรียก <code>runner</code> ใน <code>.cargo/config.toml</code> ให้อัตโนมัติ</li>
+  <li><b>ดูผล</b> — ข้อความ log จาก <code>info!()</code> จะขึ้นในเทอร์มินัล กด <code>CTRL+R</code> เพื่อรีเซ็ตบอร์ด, <code>CTRL+C</code> เพื่อออก</li>
+</ol>
+
+<h3>คำสั่งอื่นที่ใช้บ่อย</h3>
+<pre><code><span class="p">PS&gt;</span> cargo run --bin pin_finder     <span class="c"># รันโปรแกรมใน src/bin/pin_finder.rs แทนโปรแกรมหลัก</span>
+<span class="p">PS&gt;</span> cargo build --release          <span class="c"># build แบบปรับขนาด/ความเร็ว</span>
+<span class="p">PS&gt;</span> espflash monitor               <span class="c"># เปิด monitor อย่างเดียว ไม่อัปโหลด</span>
+<span class="p">PS&gt;</span> espflash erase-flash           <span class="c"># ล้างแฟลชทั้งหมด (รวม Wi-Fi ที่บันทึกไว้)</span>
+<span class="p">PS&gt;</span> espflash board-info             <span class="c"># ดูข้อมูลชิป</span>
+<span class="p">PS&gt;</span> cargo clean                    <span class="c"># ลบไฟล์ build ทั้งหมด</span></code></pre>
+
+<h3>ปัญหาที่พบบ่อย</h3>
+<table>
+  <tr><th>อาการ</th><th>สาเหตุ / วิธีแก้</th></tr>
+  <tr><td><code>Failed to connect to on-device flash</code></td><td>GPIO 12 ถูกกล้องดึง HIGH ตอนรีเซ็ต → <b>ถอด USB → กดปุ่ม GIO0 ค้างไว้ → เสียบ USB → ปล่อย GIO0</b> (ชิปจะรออยู่ในโหมดอัปโหลด กล้องยังไม่เริ่ม) แล้วอัปโหลดด้วย <code>espflash flash --before no-reset ...</code></td></tr>
+  <tr><td>หา COM port ไม่เจอ</td><td>ลงไดรเวอร์ CH340 / เปลี่ยนสาย USB / ปิดโปรแกรมอื่นที่เปิด port อยู่</td></tr>
+  <tr><td>ต่อบอร์ดไม่ติด (Connecting... ค้าง)</td><td>กดปุ่ม <b>GIO0</b> ค้างไว้ แล้วกด <b>REST</b> 1 ครั้ง จากนั้นปล่อย GIO0</td></tr>
+  <tr><td><code>Task watchdog got triggered</code></td><td>มีลูปที่ทำงานนานโดยไม่หยุดพัก → ใส่ <code>FreeRtos::delay_ms(1)</code> ในลูป</td></tr>
+  <tr><td><code>stack overflow</code></td><td>เพิ่ม <code>stack_size</code> ของ thread/server หรือ <code>CONFIG_ESP_MAIN_TASK_STACK_SIZE</code></td></tr>
+</table>
+
+<!-- =============================================================== -->
+<h2 id="rust-basics"><span class="num">6</span>Rust ที่ต้องรู้สำหรับ IoT</h2>
+<p>ไม่ต้องรู้ Rust ทั้งหมด แค่ 7 เรื่องนี้ก็อ่านโค้ดโปรเจกต์นี้ได้แล้ว</p>
+
+<h3>6.1 <code>Result</code> และเครื่องหมาย <code>?</code> — จัดการ error</h3>
+<p>ฟังก์ชันที่อาจล้มเหลวจะคืนค่า <code>Result</code> ซึ่งเป็น <code>Ok(ค่า)</code> หรือ <code>Err(ความผิดพลาด)</code> เครื่องหมาย <code>?</code> แปลว่า "ถ้า error ให้ส่ง error ออกจากฟังก์ชันนี้ทันที"</p>
+<pre><code><span class="k">use</span> anyhow::{bail, Result};
+
+<span class="k">fn</span> init_camera() -&gt; Result&lt;()&gt; {
+    <span class="k">let</span> err = <span class="k">unsafe</span> { camera::esp_camera_init(&amp;config) };
+    <span class="k">if</span> err != ESP_OK {
+        bail!(<span class="p">"esp_camera_init ล้มเหลว รหัส: 0x{:x}"</span>, err);  <span class="c">// = return Err(...)</span>
+    }
+    Ok(())
+}
+
+<span class="k">fn</span> main() -&gt; Result&lt;()&gt; {
+    init_camera()?;    <span class="c">// ถ้า error → main จบและพิมพ์ error</span>
+    Ok(())
+}</code></pre>
+
+<h3>6.2 <code>Option</code> — ค่าที่อาจไม่มี</h3>
+<pre><code><span class="k">let</span> saved: Option&lt;WifiCredentials&gt; = store.load()?;
+<span class="k">match</span> saved {
+    Some(creds) =&gt; info!(<span class="p">"มี Wi-Fi บันทึกไว้: {}"</span>, creds.ssid),
+    None        =&gt; info!(<span class="p">"ยังไม่ได้ตั้งค่า"</span>),
+}</code></pre>
+
+<h3>6.3 Ownership — ของแต่ละชิ้นมีเจ้าของคนเดียว</h3>
+<p>Rust ไม่มี garbage collector ทุกค่ามี "เจ้าของ" คนเดียว เมื่อเจ้าของหมดอายุ (ออกจาก scope) ค่าจะถูกคืนหน่วยความจำ นี่คือสาเหตุที่ใน <code>main.rs</code> เราเขียน</p>
+<pre><code><span class="k">let</span> _web = http_server::start_web_server(...)?;  <span class="c">// เก็บไว้ในตัวแปร</span>
+<span class="k">loop</span> { FreeRtos::delay_ms(10_000); }             <span class="c">// main ไม่จบ → _web ยังอยู่</span></code></pre>
+<p>ถ้าไม่เก็บไว้ในตัวแปร เซิร์ฟเวอร์จะถูกทำลายทันทีหลังสร้าง</p>
+
+<h3>6.4 <code>Arc&lt;Mutex&lt;T&gt;&gt;</code> — แชร์ของระหว่างหลาย thread</h3>
+<p>Wi-Fi ถูกใช้จาก 3 ที่พร้อมกัน: <code>main</code>, thread ตรวจการเชื่อมต่อ และหน้าเว็บตั้งค่า (ที่ต้องสแกนเครือข่าย)</p>
+<ul>
+  <li><code>Arc</code> = ให้มีเจ้าของได้หลายคน (นับจำนวนผู้ใช้) — <code>.clone()</code> ได้ราคาถูก</li>
+  <li><code>Mutex</code> = ล็อกให้ใช้ได้ทีละคน กัน 2 thread แก้พร้อมกัน</li>
+</ul>
+<pre><code><span class="k">pub type</span> SharedWifi = Arc&lt;Mutex&lt;BlockingWifi&lt;EspWifi&lt;<span class="k">'static</span>&gt;&gt;&gt;&gt;;
+
+<span class="k">let</span> wifi2 = wifi.clone();            <span class="c">// สำเนาของ "ตัวชี้" ไม่ใช่สำเนา Wi-Fi</span>
+<span class="k">let mut</span> w = wifi2.lock().unwrap();   <span class="c">// รอจนได้ล็อก</span>
+w.is_connected()?;
+<span class="c">// ล็อกถูกปล่อยอัตโนมัติเมื่อ w หมด scope</span></code></pre>
+
+<h3>6.5 Thread และ closure <code>move</code></h3>
+<pre><code>thread::Builder::new()
+    .name(<span class="p">"wifi-monitor"</span>.into())
+    .stack_size(6144)                 <span class="c">// ESP32 RAM น้อย ต้องกำหนดขนาด stack เอง</span>
+    .spawn(<span class="k">move</span> || {                   <span class="c">// move = ย้าย wifi เข้าไปใน thread</span>
+        <span class="k">loop</span> { <span class="c">/* ตรวจ wifi ทุก 5 วินาที */</span> }
+    })?;</code></pre>
+
+<h3>6.6 <code>unsafe</code> — เรียกฟังก์ชันภาษา C</h3>
+<p>ไลบรารีกล้องเขียนด้วย C, Rust ตรวจความปลอดภัยของโค้ด C ไม่ได้ เราจึงต้องเขียน <code>unsafe { ... }</code> เพื่อบอกว่า "ฉันรับผิดชอบเอง" หลักการคือ: <b>ห่อโค้ด unsafe ไว้ในฟังก์ชันเล็กๆ ที่ปลอดภัย</b> แล้วให้ที่อื่นเรียกฟังก์ชันนั้น (เช่น <code>camera::init_camera()</code>)</p>
+
+<h3>6.7 <code>const</code> — ค่าคงที่</h3>
+<pre><code><span class="k">const</span> PIN_XCLK: i32 = 15;            <span class="c">// ตั้งชื่อให้ตัวเลข → อ่านง่าย แก้ที่เดียว</span>
+<span class="k">const</span> XCLK_HZ: i32 = 8_000_000;      <span class="c">// ใช้ _ คั่นหลักได้</span></code></pre>
+
+<!-- =============================================================== -->
+<h2 id="design"><span class="num">7</span>คิดและออกแบบโมดูล</h2>
+
+<p>ก่อนเขียนโค้ด ให้ถามว่า <b>"ระบบนี้มีหน้าที่อะไรบ้าง?"</b> แล้วแยกแต่ละหน้าที่เป็นโมดูล 1 ไฟล์ หลักคิด 4 ข้อ:</p>
+
+<div class="grid2">
+  <div class="card"><h4>1. หนึ่งโมดูล หนึ่งหน้าที่</h4>
+    <code>wifi_store.rs</code> แค่ "จำ" รหัส Wi-Fi — ไม่ต้องรู้ว่าเชื่อมต่อยังไง</div>
+  <div class="card"><h4>2. ซ่อนรายละเอียด</h4>
+    ข้างนอกเรียกแค่ <code>camera::init_camera()</code> — ไม่ต้องรู้ว่ามี 17 ขา</div>
+  <div class="card"><h4>3. พึ่งพาทางเดียว</h4>
+    โมดูลระดับล่างไม่ควรเรียกโมดูลระดับบน (ดูลูกศรในแผนภาพ)</div>
+  <div class="card"><h4>4. main.rs เป็นผู้ประสาน</h4>
+    main สร้างของ ส่งต่อให้โมดูล และกำหนดลำดับ — ไม่ทำงานละเอียดเอง</div>
+</div>
+
+<h3>7.1 แผนภาพโมดูลของโปรเจกต์นี้</h3>
+<figure>
+<svg viewBox="0 0 760 330" role="img" aria-label="แผนภาพความสัมพันธ์ระหว่างโมดูล">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" class="svg-head"/>
+    </marker>
+  </defs>
+  <!-- main -->
+  <rect x="300" y="14" width="160" height="56" rx="8" class="svg-main"/>
+  <text x="380" y="40" text-anchor="middle" class="svg-t">main.rs</text>
+  <text x="380" y="58" text-anchor="middle" class="svg-s">ลำดับการบูต</text>
+  <!-- row 2 -->
+  <rect x="20" y="130" width="160" height="56" rx="8" class="svg-box"/>
+  <text x="100" y="156" text-anchor="middle" class="svg-t">camera.rs</text>
+  <text x="100" y="174" text-anchor="middle" class="svg-s">กล้อง + รีบูตปลอดภัย</text>
+  <rect x="210" y="130" width="160" height="56" rx="8" class="svg-box"/>
+  <text x="290" y="156" text-anchor="middle" class="svg-t">http_server.rs</text>
+  <text x="290" y="174" text-anchor="middle" class="svg-s">เว็บ :80 / สตรีม :81</text>
+  <rect x="400" y="130" width="170" height="56" rx="8" class="svg-box"/>
+  <text x="485" y="156" text-anchor="middle" class="svg-t">captive_portal.rs</text>
+  <text x="485" y="174" text-anchor="middle" class="svg-s">Hotspot + DNS + /wifi</text>
+  <rect x="600" y="130" width="140" height="56" rx="8" class="svg-box"/>
+  <text x="670" y="156" text-anchor="middle" class="svg-t">wifi.rs</text>
+  <text x="670" y="174" text-anchor="middle" class="svg-s">เชื่อมต่อ/ต่อใหม่</text>
+  <!-- row 3 -->
+  <rect x="520" y="250" width="160" height="56" rx="8" class="svg-box"/>
+  <text x="600" y="276" text-anchor="middle" class="svg-t">wifi_store.rs</text>
+  <text x="600" y="294" text-anchor="middle" class="svg-s">จำรหัสในแฟลช</text>
+  <!-- arrows from main -->
+  <path d="M330 70 L110 128" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M360 70 L295 128" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M400 70 L475 128" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M440 70 L655 128" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M430 70 C 760 80, 760 230, 682 270" class="svg-line" marker-end="url(#ar)"/>
+  <!-- inner deps -->
+  <path d="M370 158 L398 158" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M500 186 L575 248" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M570 158 L598 158" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M660 186 L625 248" class="svg-line" marker-end="url(#ar)"/>
+  <path d="M420 186 C 300 250, 150 240, 105 188" class="svg-line" marker-end="url(#ar)"/>
+</svg>
+<figcaption>ลูกศร A → B หมายถึง "A ใช้ B" (A เขียน <code>use crate::B</code>) — สังเกตว่า wifi_store อยู่ล่างสุด ไม่ใช้ใครเลย</figcaption>
+</figure>
+
+<h3>7.2 ขั้นตอนออกแบบ (ใช้กับโปรเจกต์ไหนก็ได้)</h3>
+<ol class="steps">
+  <li><b>เขียนเรื่องราวการใช้งาน</b> — "เปิดเครื่อง → ต่อ Wi-Fi → ถ้าไม่ได้ เปิด hotspot ให้ตั้งค่า → ต่อได้ แสดงภาพกล้องบนเว็บ"</li>
+  <li><b>ขีดเส้นใต้คำนาม</b> — กล้อง, Wi-Fi, รหัสผ่านที่บันทึก, hotspot, เว็บ → แต่ละคำ = ผู้สมัครเป็นโมดูล</li>
+  <li><b>กำหนด public API ของแต่ละโมดูล</b> — คือฟังก์ชัน <code>pub</code> ที่คนอื่นเรียกได้ เขียนลงกระดาษก่อน:
+<pre><code>wifi_store:     new(), seed_defaults(), load(), save(), forget()
+wifi:           connect_with_retry(), spawn_reconnect_monitor()
+camera:         init_camera(), restart()
+captive_portal: run(), register_settings()
+http_server:    start_web_server(), start_stream_server()</code></pre></li>
+  <li><b>วาดลูกศรการพึ่งพา</b> — ถ้าลูกศรวนเป็นวง (A ใช้ B, B ใช้ A) แปลว่าแบ่งไม่ดี ให้ย้ายส่วนที่ใช้ร่วมไปโมดูลใหม่</li>
+  <li><b>เขียนทีละโมดูล จากล่างขึ้นบน</b> — เริ่มจากโมดูลที่ไม่พึ่งใคร (wifi_store) ทดสอบให้ผ่าน แล้วค่อยต่อชั้นบน</li>
+</ol>
+
+<h3>7.3 ลำดับการบูต (Flowchart)</h3>
+<figure>
+<svg viewBox="0 0 760 300" role="img" aria-label="ลำดับการบูตของเฟิร์มแวร์">
+  <defs>
+    <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" class="svg-head"/>
+    </marker>
+  </defs>
+  <rect x="10" y="20" width="130" height="50" rx="8" class="svg-box"/>
+  <text x="75" y="50" text-anchor="middle" class="svg-t">เริ่มกล้อง</text>
+  <rect x="170" y="20" width="150" height="50" rx="8" class="svg-box"/>
+  <text x="245" y="42" text-anchor="middle" class="svg-t">โหลด Wi-Fi</text>
+  <text x="245" y="60" text-anchor="middle" class="svg-s">จากแฟลช (NVS)</text>
+  <rect x="350" y="20" width="170" height="50" rx="8" class="svg-box"/>
+  <text x="435" y="42" text-anchor="middle" class="svg-t">ต่อ Wi-Fi</text>
+  <text x="435" y="60" text-anchor="middle" class="svg-s">ลองสูงสุด 5 ครั้ง</text>
+  <rect x="560" y="20" width="190" height="50" rx="8" class="svg-main"/>
+  <text x="655" y="42" text-anchor="middle" class="svg-t">โหมดปกติ</text>
+  <text x="655" y="60" text-anchor="middle" class="svg-s">เว็บ :80, สตรีม :81</text>
+  <rect x="560" y="110" width="190" height="50" rx="8" class="svg-box"/>
+  <text x="655" y="132" text-anchor="middle" class="svg-t">thread ตรวจ Wi-Fi</text>
+  <text x="655" y="150" text-anchor="middle" class="svg-s">หลุด → ต่อใหม่</text>
+  <rect x="350" y="200" width="170" height="70" rx="8" class="svg-main"/>
+  <text x="435" y="226" text-anchor="middle" class="svg-t">โหมดตั้งค่า</text>
+  <text x="435" y="244" text-anchor="middle" class="svg-s">Hotspot ESP32-CAM-Setup</text>
+  <text x="435" y="260" text-anchor="middle" class="svg-s">DNS + หน้า /wifi</text>
+  <rect x="580" y="210" width="160" height="50" rx="8" class="svg-box"/>
+  <text x="660" y="232" text-anchor="middle" class="svg-t">บันทึกรหัสใหม่</text>
+  <text x="660" y="250" text-anchor="middle" class="svg-s">→ รีบูต</text>
+  <path d="M140 45 L168 45" class="svg-line" marker-end="url(#ar2)"/>
+  <path d="M320 45 L348 45" class="svg-line" marker-end="url(#ar2)"/>
+  <path d="M520 45 L558 45" class="svg-line" marker-end="url(#ar2)"/>
+  <text x="539" y="38" text-anchor="middle" class="svg-s">สำเร็จ</text>
+  <path d="M655 70 L655 108" class="svg-line" marker-end="url(#ar2)"/>
+  <path d="M435 70 L435 198" class="svg-line" marker-end="url(#ar2)"/>
+  <text x="445" y="140" class="svg-s">ล้มเหลว / ไม่มีรหัส /</text>
+  <text x="445" y="156" class="svg-s">กดปุ่ม GIO0 ค้าง</text>
+  <path d="M520 235 L578 235" class="svg-line" marker-end="url(#ar2)"/>
+  <path d="M660 260 C 660 295, 75 295, 75 72" class="svg-line" marker-end="url(#ar2)"/>
+</svg>
+<figcaption>ทุกเส้นทางจบที่ "โหมดปกติ" หรือ "รีบูตแล้วลองใหม่" — ผู้ใช้ไม่ต้องแก้โค้ดเพื่อเปลี่ยน Wi-Fi</figcaption>
+</figure>
+
+<!-- =============================================================== -->
+<h2 id="modules"><span class="num">8</span>วิธีสร้างโมดูลใน Rust</h2>
+
+<h3>8.1 กฎ 3 ข้อ</h3>
+<table>
+  <tr><th>ทำอะไร</th><th>เขียนอย่างไร</th><th>ที่ไหน</th></tr>
+  <tr><td>1. ประกาศว่ามีโมดูล</td><td><code>mod wifi_store;</code></td><td>บนสุดของ <code>main.rs</code></td></tr>
+  <tr><td>2. เปิดให้คนอื่นใช้</td><td><code>pub fn</code>, <code>pub struct</code>, <code>pub const</code></td><td>ในไฟล์โมดูล</td></tr>
+  <tr><td>3. ใช้ของจากโมดูลอื่น</td><td><code>use crate::wifi_store::WifiStore;</code></td><td>ในไฟล์ที่ต้องการใช้</td></tr>
+</table>
+<p><code>mod wifi_store;</code> บอก Rust ว่า "ไปอ่านไฟล์ <code>src/wifi_store.rs</code>" — ถ้าลืมบรรทัดนี้ ไฟล์จะไม่ถูกคอมไพล์เลย แม้จะอยู่ในโฟลเดอร์ <code>src</code> ก็ตาม <code>crate::</code> หมายถึง "เริ่มจากรากของโปรเจกต์" (คือ main.rs)</p>
+
+<div class="box key"><b>อะไรที่ไม่ใส่ pub = ความลับของโมดูล</b>
+ใน <code>camera.rs</code> ค่า <code>PIN_D</code>, <code>XCLK_HZ</code> ไม่มี <code>pub</code> โมดูลอื่นจึงแก้หรือพึ่งพามันไม่ได้ วันหนึ่งถ้าเปลี่ยนบอร์ด แก้แค่ใน camera.rs ที่เดียว</div>
+
+<h3>8.2 ลงมือ: สร้างโมดูล <code>led.rs</code> ตั้งแต่ศูนย์</h3>
+<p>ตัวอย่างนี้ใช้ฝึกขั้นตอน — สมมติต่อ LED ไว้ที่ GPIO 13 (ขาที่ว่างบน header ขวา)</p>
+<ol class="steps">
+  <li><b>สร้างไฟล์</b> <code>src/led.rs</code>:
+<pre><code><span class="c">//! ไฟ LED สถานะ (GPIO 13)</span>
+<span class="k">use</span> anyhow::Result;
+<span class="k">use</span> esp_idf_svc::hal::gpio::{Gpio13, Output, PinDriver};
+
+<span class="k">pub struct</span> StatusLed {
+    pin: PinDriver&lt;<span class="k">'static</span>, Gpio13, Output&gt;,   <span class="c">// ไม่มี pub = ซ่อนไว้</span>
+}
+
+<span class="k">impl</span> StatusLed {
+    <span class="k">pub fn</span> new(gpio: Gpio13) -&gt; Result&lt;<span class="k">Self</span>&gt; {
+        Ok(<span class="k">Self</span> { pin: PinDriver::output(gpio)? })
+    }
+    <span class="k">pub fn</span> on(&amp;<span class="k">mut self</span>) -&gt; Result&lt;()&gt; { <span class="k">self</span>.pin.set_high()?; Ok(()) }
+    <span class="k">pub fn</span> off(&amp;<span class="k">mut self</span>) -&gt; Result&lt;()&gt; { <span class="k">self</span>.pin.set_low()?; Ok(()) }
+}</code></pre></li>
+  <li><b>ประกาศใน main.rs</b>:
+<pre><code><span class="k">mod</span> camera;
+<span class="k">mod</span> led;          <span class="c">// ← เพิ่ม</span>
+...</code></pre></li>
+  <li><b>ใช้งานใน main()</b>:
+<pre><code><span class="k">let mut</span> led = led::StatusLed::new(peripherals.pins.gpio13)?;
+led.on()?;        <span class="c">// เช่น เปิดไฟเมื่อต่อ Wi-Fi สำเร็จ</span></code></pre></li>
+  <li><b>ทดสอบ</b>: <code>cargo run</code></li>
+</ol>
+<div class="box tip"><b>ทำไมรับ <code>Gpio13</code> แทนตัวเลข 13?</b>
+<code>peripherals.pins.gpio13</code> มีได้ชิ้นเดียว เมื่อส่งให้ <code>StatusLed</code> แล้ว ที่อื่นจะใช้ขาเดียวกันซ้ำไม่ได้ — คอมไพเลอร์จับให้ตั้งแต่ตอน build นี่คือพลังของ ownership ในงานฮาร์ดแวร์</div>
+
+<!-- =============================================================== -->
+<h2 id="walk"><span class="num">9</span>อ่านโค้ดทีละโมดูล</h2>
+<p>เปิดไฟล์จริงใน <code>learn00/src/</code> ประกอบ ด้านล่างคือส่วนที่สำคัญที่สุดของแต่ละไฟล์</p>
+
+<h3>9.1 <code>camera.rs</code> — กล้อง</h3>
+<p><b>หน้าที่:</b> เก็บผังขา และเริ่มไดรเวอร์กล้องของ Espressif</p>
+<pre><code><span class="k">const</span> PIN_POWER: i32 = 5;
+<span class="k">const</span> PIN_D: [i32; 8] = [2, 14, 35, 12, 27, 33, 34, 39];  <span class="c">// D0..D7</span>
+<span class="k">const</span> XCLK_HZ: i32 = 8_000_000;   <span class="c">// 20 MHz ใช้ไม่ได้บนบอร์ดนี้!</span>
+
+<span class="k">pub fn</span> init_camera() -&gt; Result&lt;()&gt; {
+    <span class="k">let</span> config = camera::camera_config_t {
+        pin_reset: PIN_POWER,
+        pin_d0: PIN_D[0], <span class="c">/* ... */</span>
+        pixel_format: camera::pixformat_t_PIXFORMAT_JPEG,   <span class="c">// กล้องบีบอัด JPEG ให้เอง</span>
+        frame_size: camera::framesize_t_FRAMESIZE_SVGA,     <span class="c">// 800x600</span>
+        fb_count: 2,                                         <span class="c">// 2 บัฟเฟอร์ สลับกัน</span>
+        fb_location: camera::camera_fb_location_t_CAMERA_FB_IN_PSRAM,
+        ..Default::default()                                 <span class="c">// ที่เหลือใช้ค่าเริ่มต้น</span>
+    };
+    <span class="k">let</span> err = <span class="k">unsafe</span> { camera::esp_camera_init(&amp;config) };
+    ...
+}
+
+<span class="k">pub fn</span> restart() -&gt; ! {    <span class="c">// "-&gt; !" = ฟังก์ชันนี้ไม่มีวันคืนค่า</span>
+    power_off();            <span class="c">// ปิดกล้องก่อน กันปัญหา GPIO 12</span>
+    <span class="k">unsafe</span> { esp_idf_sys::esp_restart() }
+}</code></pre>
+
+<h3>9.2 <code>wifi_store.rs</code> — จำรหัส Wi-Fi ในแฟลช</h3>
+<p><b>หน้าที่:</b> อ่าน/เขียน SSID และรหัสผ่านใน NVS (Non-Volatile Storage — พื้นที่แฟลชที่ไม่หายเมื่อปิดไฟ) เก็บเป็นคู่ key-value</p>
+<pre><code><span class="k">#[derive(Clone)]</span>
+<span class="k">pub struct</span> WifiStore(Arc&lt;Mutex&lt;EspNvs&lt;NvsDefault&gt;&gt;&gt;);   <span class="c">// clone แล้วใช้ NVS ตัวเดียวกัน</span>
+
+<span class="k">impl</span> WifiStore {
+    <span class="k">pub fn</span> load(&amp;<span class="k">self</span>) -&gt; Result&lt;Option&lt;WifiCredentials&gt;&gt; {
+        <span class="k">let</span> nvs = <span class="k">self</span>.0.lock().unwrap();
+        <span class="k">let mut</span> buf = [0u8; 33];                       <span class="c">// 32 ตัวอักษร + NUL</span>
+        <span class="k">let</span> ssid = nvs.get_str(<span class="p">"ssid"</span>, &amp;<span class="k">mut</span> buf)?.unwrap_or(<span class="p">""</span>).to_owned();
+        ...
+        Ok((!ssid.is_empty()).then_some(WifiCredentials { ssid, password }))
+    }
+}</code></pre>
+<p><b>ข้อคิดการออกแบบ:</b> "Forget" ไม่ได้ลบ key แต่เขียนค่าว่าง เพื่อให้ <code>seed_defaults()</code> รู้ว่าเคยตั้งค่าแล้ว และไม่ใส่ค่า default กลับมาอีก</p>
+
+<h3>9.3 <code>wifi.rs</code> — เชื่อมต่อและต่อใหม่อัตโนมัติ</h3>
+<pre><code><span class="k">pub fn</span> connect_with_retry(wifi: &amp;SharedWifi, creds: &amp;WifiCredentials, attempts: u32) -&gt; Result&lt;()&gt; {
+    <span class="k">let mut</span> w = wifi.lock().unwrap();
+    w.set_configuration(&amp;Configuration::Client(client_config(creds)?))?;
+    w.start()?;
+    <span class="k">for</span> attempt <span class="k">in</span> 1..=attempts {
+        <span class="k">match</span> w.connect().and_then(|_| w.wait_netif_up()) {   <span class="c">// ต่อ + รอได้ IP</span>
+            Ok(()) =&gt; <span class="k">return</span> Ok(()),
+            Err(e) =&gt; { warn!(<span class="p">"{e}"</span>); <span class="k">let</span> _ = w.disconnect(); FreeRtos::delay_ms(2000); }
+        }
+    }
+    bail!(<span class="p">"ต่อไม่สำเร็จ"</span>)
+}</code></pre>
+<p><code>spawn_reconnect_monitor()</code> สร้าง thread ที่ตรวจทุก 5 วินาที ถ้าหลุดก็ต่อใหม่ และถ้าล้มเหลวซ้ำจะรอนานขึ้นเรื่อยๆ (5 → 10 → 20 → … สูงสุด 60 วินาที) เรียกว่า <b>exponential backoff</b> — ไม่ถล่มเราเตอร์ด้วยการขอต่อถี่ๆ</p>
+
+<h3>9.4 <code>captive_portal.rs</code> — หน้าตั้งค่า Wi-Fi</h3>
+<p><b>Captive portal ทำงานอย่างไร?</b> (หลักการเดียวกับ Wi-Fi โรงแรม)</p>
+<ol>
+  <li>ESP32 เปิด hotspot แบบไม่มีรหัส IP ของตัวเองคือ <code>192.168.71.1</code></li>
+  <li>มือถือที่ต่อเข้ามาจะถาม DNS ว่า "connectivitycheck.gstatic.com อยู่ที่ไหน?" เพื่อเช็คว่ามีอินเทอร์เน็ตไหม</li>
+  <li>DNS server เล็กๆ ของเรา <b>ตอบทุกชื่อว่า 192.168.71.1</b></li>
+  <li>มือถือจึงยิง HTTP มาที่ ESP32 → เราตอบ <code>302 Redirect</code> ไปหน้า <code>/wifi</code></li>
+  <li>มือถือเห็นว่าไม่ใช่คำตอบที่คาดไว้ จึงเด้งหน้า "ลงชื่อเข้าใช้เครือข่าย" ขึ้นมาเอง</li>
+</ol>
+<pre><code><span class="c">// โหมด Mixed = เป็นทั้ง hotspot และ station → ยังสแกนหาเครือข่ายได้</span>
+w.set_configuration(&amp;Configuration::Mixed(
+    ClientConfiguration::default(),
+    AccessPointConfiguration { ssid: AP_SSID.try_into().unwrap(), auth_method: AuthMethod::None, .. },
+))?;
+
+<span class="c">// ทุก URL ที่ไม่รู้จัก → ส่งไปหน้าตั้งค่า</span>
+server.fn_handler(<span class="p">"/*"</span>, Method::Get, <span class="k">move</span> |req| {
+    req.into_response(302, Some(<span class="p">"Found"</span>), &amp;[(<span class="p">"Location"</span>, target.as_str())])?;
+    Ok::&lt;(), anyhow::Error&gt;(())
+})?;</code></pre>
+<p><code>register_settings()</code> ถูกออกแบบให้ใช้ได้ <b>ทั้ง 2 โหมด</b>: ในโหมดตั้งค่า และในโหมดปกติ (หน้า <code>/wifi</code> บนเว็บหลัก) — เขียนครั้งเดียว ใช้สองที่</p>
+
+<h3>9.5 <code>http_server.rs</code> — เว็บและสตรีม</h3>
+<p>เซิร์ฟเวอร์ของ ESP-IDF ตอบได้ <b>ทีละคำขอ</b> แต่สตรีม MJPEG เป็นคำขอที่ไม่มีวันจบ (ส่งภาพไปเรื่อยๆ) ถ้าอยู่เซิร์ฟเวอร์เดียวกัน หน้าอื่นจะค้างทันทีที่มีคนดูสตรีม จึงแยกเป็น 2 เซิร์ฟเวอร์:</p>
+<pre><code><span class="c">// พอร์ต 80: หน้าเว็บ + ตั้งค่า</span>
+EspHttpServer::new(&amp;HttpConfig { stack_size: 10240, max_open_sockets: 3, ..Default::default() })?;
+
+<span class="c">// พอร์ต 81: สตรีม — ctrl_port ต้องไม่ซ้ำกับเซิร์ฟเวอร์แรก</span>
+EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default::default() })?;</code></pre>
+<p>หน้าเว็บหลักใช้ JavaScript ชี้รูปไปที่พอร์ต 81: <code>'http://' + location.hostname + ':81/stream'</code></p>
+
+<!-- =============================================================== -->
+<h2 id="main"><span class="num">10</span>เชื่อมทุกโมดูลใน main.rs</h2>
+<p><code>main.rs</code> คือ "ผู้กำกับ" — สร้างทรัพยากร แจกจ่ายให้โมดูล และกำหนดลำดับ อ่านจากบนลงล่างได้เหมือนเรื่องเล่า:</p>
+<p class="file">src/main.rs (ย่อ)</p>
+<pre><code><span class="c">// 1) ประกาศโมดูลทั้งหมด → Rust จะไปอ่านไฟล์ .rs ที่ชื่อตรงกัน</span>
+<span class="k">mod</span> camera;
+<span class="k">mod</span> captive_portal;
+<span class="k">mod</span> http_server;
+<span class="k">mod</span> wifi;
+<span class="k">mod</span> wifi_store;
+
+<span class="k">fn</span> main() -&gt; Result&lt;()&gt; {
+    esp_idf_sys::link_patches();             <span class="c">// ต้องมีเสมอในโปรเจกต์ esp-idf</span>
+    EspLogger::initialize_default();         <span class="c">// ให้ info!() แสดงผลได้</span>
+
+    <span class="c">// 2) "ทรัพยากร" ของชิป — มีได้ชิ้นเดียว ขอครั้งเดียว</span>
+    <span class="k">let</span> peripherals = Peripherals::take()?;
+    <span class="k">let</span> sys_loop = EspSystemEventLoop::take()?;
+    <span class="k">let</span> nvs = EspDefaultNvsPartition::take()?;
+
+    <span class="c">// 3) กดปุ่ม GIO0 ค้างตอนบูต = บังคับเข้าโหมดตั้งค่า</span>
+    <span class="k">let</span> force_setup = PinDriver::input(peripherals.pins.gpio0, Pull::Up)?.is_low();
+
+    <span class="c">// 4) กล้องเสียก็ยังให้ตั้งค่า Wi-Fi ได้ → ไม่ใช้ ? ที่นี่</span>
+    <span class="k">let</span> camera_ok = camera::init_camera().is_ok();
+
+    <span class="c">// 5) สร้างของที่ต้องแชร์ แล้ว clone ส่งให้โมดูลต่างๆ</span>
+    <span class="k">let</span> store = WifiStore::new(nvs.clone())?;
+    store.seed_defaults(DEFAULT_WIFI_SSID, DEFAULT_WIFI_PASS)?;
+    <span class="k">let</span> wifi: SharedWifi = Arc::new(Mutex::new(BlockingWifi::wrap(
+        EspWifi::new(peripherals.modem, sys_loop.clone(), Some(nvs))?, sys_loop)?));
+
+    <span class="c">// 6) ตัดสินใจ: ต่อ Wi-Fi หรือเข้าโหมดตั้งค่า</span>
+    <span class="k">let</span> saved = store.load()?;
+    <span class="k">let</span> connected = <span class="k">match</span> (&amp;saved, force_setup) {
+        (Some(c), <span class="k">false</span>) =&gt; wifi::connect_with_retry(&amp;wifi, c, 5).is_ok(),
+        _ =&gt; <span class="k">false</span>,
+    };
+    <span class="k">if</span> !connected {
+        captive_portal::run(wifi, store, timeout)?;   <span class="c">// ไม่กลับมา (รีบูตเมื่อเสร็จ)</span>
+    }
+
+    <span class="c">// 7) โหมดปกติ</span>
+    wifi::spawn_reconnect_monitor(wifi.clone())?;
+    <span class="k">let</span> _web = http_server::start_web_server(wifi.clone(), store)?;
+    <span class="k">let</span> _stream = camera_ok.then(|| http_server::start_stream_server());
+
+    <span class="k">loop</span> { FreeRtos::delay_ms(10_000); }   <span class="c">// main ห้ามจบ ไม่งั้นเซิร์ฟเวอร์ถูกทำลาย</span>
+}</code></pre>
+
+<div class="box key"><b>รูปแบบที่ใช้ซ้ำได้ทุกโปรเจกต์</b>
+<b>(1)</b> ประกาศ <code>mod</code> → <b>(2)</b> <code>take()</code> ทรัพยากรชิป → <b>(3)</b> สร้างโมดูลระดับล่างก่อน → <b>(4)</b> ห่อของที่แชร์ด้วย <code>Arc&lt;Mutex&gt;</code> แล้ว <code>.clone()</code> ส่งต่อ → <b>(5)</b> เก็บตัวแปรเซิร์ฟเวอร์/driver ไว้ → <b>(6)</b> <code>loop</code> ไม่ให้ main จบ</div>
+
+<!-- =============================================================== -->
+<h2 id="debug"><span class="num">11</span>เทคนิคหาปัญหาฮาร์ดแวร์</h2>
+<p>ตอนเริ่มโปรเจกต์ กล้องไม่ทำงาน (error <code>0x106</code>) เพราะผังขาในเอกสารผิด เราแก้ด้วยการเขียน <b>โปรแกรมวัด</b> แยกไว้ใน <code>src/bin/</code> — แต่ละไฟล์ในโฟลเดอร์นี้เป็นโปรแกรมอิสระ มี <code>fn main()</code> ของตัวเอง และไม่กระทบโปรแกรมหลัก</p>
+<table>
+  <tr><th>โปรแกรม</th><th>วิธีวัด</th><th>ผลที่ได้</th></tr>
+  <tr><td><code>pin_finder</code></td><td>ลองทุกคู่ขา SDA/SCL + XCLK แล้วส่ง I2C ไปหาแอดเดรสกล้อง ยืนยันด้วยการอ่าน chip ID</td><td>XCLK=15, SDA=22, SCL=23</td></tr>
+  <tr><td><code>cam_mapper</code></td><td>ดึงทีละขาเป็น LOW ดูว่ากล้องดับไหม / ให้กล้องแสดงภาพสีดำแล้วนับว่าขาไหนกระพริบ / ลองเรียงบิตทั้ง 40,320 แบบหาภาพที่เรียบที่สุด</td><td>POWER=5, ขาสัญญาณ และลำดับ D0–D7</td></tr>
+  <tr><td><code>jpeg_test</code></td><td>ลอง JPEG หลายความถี่ XCLK × หลายขนาดภาพ</td><td>ต้องใช้ 8 MHz</td></tr>
+</table>
+<pre><code><span class="p">PS&gt;</span> cargo run --bin pin_finder
+<span class="p">PS&gt;</span> cargo run --bin cam_mapper
+<span class="p">PS&gt;</span> cargo run --bin jpeg_test</code></pre>
+<div class="box tip"><b>หลักการดีบั๊กที่ได้จากงานนี้</b>
+<b>1.</b> แยกปัญหาให้เล็กที่สุด — เขียนโปรแกรมทดสอบเฉพาะเรื่อง แทนการแก้โปรแกรมหลักไปเรื่อยๆ<br>
+<b>2.</b> ผลบวกครั้งเดียวอาจหลอก — ต้องยืนยันซ้ำ (ทดสอบ 20 ครั้ง + อ่าน chip ID)<br>
+<b>3.</b> ใช้ log เยอะๆ — <code>info!()</code> บอกว่าโปรแกรมไปถึงไหน, ค่าตัวแปรเป็นเท่าไร<br>
+<b>4.</b> เมื่อ 2 วิธีที่ต่างกันให้คำตอบเดียวกัน ความมั่นใจสูงขึ้นมาก</div>
+
+<!-- =============================================================== -->
+<h2 id="exercise"><span class="num">12</span>แบบฝึกหัด</h2>
+<p>เรียงจากง่ายไปยาก ทำทีละข้อ อัปโหลดทดสอบทุกข้อ</p>
+<ol>
+  <li><b>เปลี่ยนชื่อ hotspot</b> — แก้ <code>AP_SSID</code> ใน <code>captive_portal.rs</code> เป็นชื่อของคุณ</li>
+  <li><b>เปลี่ยนขนาดภาพ</b> — ใน <code>camera.rs</code> ลอง <code>FRAMESIZE_VGA</code> (640×480) สังเกตความลื่นของสตรีม</li>
+  <li><b>เพิ่มหน้า <code>/status</code></b> — ใน <code>http_server.rs</code> เพิ่ม handler ที่ตอบข้อความ เช่น เวลาที่เครื่องเปิดมา (<code>esp_timer_get_time()</code>)</li>
+  <li><b>เพิ่มหน้า <code>/capture</code></b> — ถ่ายภาพ 1 ภาพ ตอบกลับเป็น <code>image/jpeg</code> (ดูโค้ดสตรีมเป็นตัวอย่าง แต่ส่งเฟรมเดียว)</li>
+  <li><b>สร้างโมดูล <code>led.rs</code></b> ตามบท 8.2 ให้ LED ติดเมื่อต่อ Wi-Fi ได้ และกระพริบในโหมดตั้งค่า</li>
+  <li><b>ตั้งรหัสผ่านให้ hotspot</b> — เปลี่ยน <code>AuthMethod::None</code> เป็น <code>WPA2Personal</code> และใส่ <code>password</code> (8 ตัวขึ้นไป)</li>
+  <li><b>ท้าทาย:</b> เพิ่มการตั้งค่าคุณภาพ JPEG จากหน้าเว็บ และบันทึกลง NVS (สร้างโมดูล <code>settings_store.rs</code> เลียนแบบ <code>wifi_store.rs</code>)</li>
+</ol>
+
+<!-- =============================================================== -->
+<h2 id="cheat"><span class="num">13</span>สรุปคำสั่ง (Cheat sheet)</h2>
+
+<h3>ติดตั้ง (ครั้งเดียว)</h3>
+<pre><code>cargo install espup ldproxy espflash cargo-generate
+espup install</code></pre>
+
+<h3>สร้างโปรเจกต์</h3>
+<pre><code>cargo generate esp-rs/esp-idf-template cargo</code></pre>
+
+<h3>ทำงานประจำวัน</h3>
+<table>
+  <tr><th>คำสั่ง</th><th>ทำอะไร</th></tr>
+  <tr><td><code>cargo build</code></td><td>คอมไพล์อย่างเดียว</td></tr>
+  <tr><td><code>cargo run</code></td><td>คอมไพล์ + อัปโหลด + เปิด monitor</td></tr>
+  <tr><td><code>cargo run --bin &lt;ชื่อ&gt;</code></td><td>รันโปรแกรมใน <code>src/bin/</code></td></tr>
+  <tr><td><code>espflash monitor</code></td><td>ดู log อย่างเดียว</td></tr>
+  <tr><td><code>espflash erase-flash</code></td><td>ล้างแฟลช (ล้าง Wi-Fi ที่บันทึกด้วย)</td></tr>
+  <tr><td><code>espflash board-info</code></td><td>ข้อมูลชิป</td></tr>
+  <tr><td><code>cargo clean</code></td><td>ลบไฟล์ build (ใช้หลังแก้ sdkconfig.defaults)</td></tr>
+  <tr><td><code>CTRL+R</code> / <code>CTRL+C</code></td><td>(ใน monitor) รีเซ็ตบอร์ด / ออก</td></tr>
+</table>
+
+<h3>ใช้งานบอร์ด</h3>
+<table>
+  <tr><th>ต้องการ</th><th>ทำอย่างไร</th></tr>
+  <tr><td>ดูภาพกล้อง</td><td>เปิด <code>http://&lt;IP&gt;/</code> (IP ดูจาก log ตอนบูต)</td></tr>
+  <tr><td>เปลี่ยน Wi-Fi (ตอนต่ออยู่)</td><td>เปิด <code>http://&lt;IP&gt;/wifi</code></td></tr>
+  <tr><td>เข้าโหมดตั้งค่าเอง</td><td>กดปุ่ม <b>GIO0</b> ค้าง แล้วกด <b>REST</b> → ต่อ Wi-Fi <code>ESP32-CAM-Setup</code></td></tr>
+  <tr><td>อัปโหลดไม่ได้ (flash error)</td><td><b>ถอด USB → กดปุ่ม GIO0 ค้างไว้ → เสียบ USB → ปล่อย GIO0</b> (ชิปจะรออยู่ในโหมดอัปโหลด กล้องยังไม่เริ่ม) แล้วอัปโหลดด้วย <code>espflash flash --before no-reset ...</code></td></tr>
+</table>
+
+<p style="margin-top:48px;color:var(--muted);font-size:14px">คู่มือนี้เขียนจากโปรเจกต์ <code>learn00</code> — บอร์ด ESP32-D0WDQ6-V3 + OV5640 REV1.2.1, ESP-IDF v5.5.5, esp-idf-svc 0.54</p>
+
+</main>
+</div>
+</body>
+</html>

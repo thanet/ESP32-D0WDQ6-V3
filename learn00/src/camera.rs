@@ -1,43 +1,78 @@
 use anyhow::{bail, Result};
-use esp_idf_svc::sys as esp_idf_sys;
+use esp_idf_svc::sys::{self as esp_idf_sys, camera};
 use log::info;
 
-// ผังขา Pinout สำหรับบอร์ด OV5640 REV1.2.1 (ESP32-D0WDQ6-V3)[cite: 2, 3]
+// Camera pin map for board "OV5640 REV1.2.1" (ESP32-D0WDQ6-V3)
+// Measured on hardware with src/bin/pin_finder.rs + src/bin/cam_mapper.rs (2026-12-05).
+// NOTE: this is NOT the AI-Thinker pinout listed in Board_Spec.txt.
+const PIN_POWER: i32 = 5; // must be HIGH for the sensor to run (driver uses it as RESET)
+const PIN_XCLK: i32 = 15;
+const PIN_SDA: i32 = 22;
+const PIN_SCL: i32 = 23;
+const PIN_VSYNC: i32 = 18;
+const PIN_HREF: i32 = 36;
+const PIN_PCLK: i32 = 26;
+const PIN_D: [i32; 8] = [2, 14, 35, 12, 27, 33, 34, 39]; // D0..D7
+
+// 20 MHz -> no valid JPEG at all, 10 MHz -> unreliable, 8 MHz -> reliable up to SVGA
+// (verified with src/bin/jpeg_test.rs)
+const XCLK_HZ: i32 = 8_000_000;
+
 pub fn init_camera() -> Result<()> {
-    let camera_config = esp_idf_sys::camera_config_t {
-        pin_pwdn: 32,
-        pin_reset: -1,
-        pin_xclk: 0,
-        __bindgen_anon_1: esp_idf_sys::camera_config_t__bindgen_ty_1 { pin_sccb_sda: 26 },
-        __bindgen_anon_2: esp_idf_sys::camera_config_t__bindgen_ty_2 { pin_sccb_scl: 27 },
-        pin_d7: 35,
-        pin_d6: 34,
-        pin_d5: 39,
-        pin_d4: 36,
-        pin_d3: 21,
-        pin_d2: 19,
-        pin_d1: 18,
-        pin_d0: 5,
-        pin_vsync: 25,
-        pin_href: 23,
-        pin_pclk: 22,
-        xclk_freq_hz: 20_000_000,
-        ledc_timer: esp_idf_sys::ledc_timer_t_LEDC_TIMER_0,
-        ledc_channel: esp_idf_sys::ledc_channel_t_LEDC_CHANNEL_0,
-        pixel_format: esp_idf_sys::pixformat_t_PIXFORMAT_JPEG,
-        frame_size: esp_idf_sys::framesize_t_FRAMESIZE_SVGA,
-        jpeg_quality: 14,
+    let config = camera::camera_config_t {
+        pin_pwdn: -1,
+        pin_reset: PIN_POWER,
+        pin_xclk: PIN_XCLK,
+        __bindgen_anon_1: camera::camera_config_t__bindgen_ty_1 { pin_sccb_sda: PIN_SDA },
+        __bindgen_anon_2: camera::camera_config_t__bindgen_ty_2 { pin_sccb_scl: PIN_SCL },
+        pin_d0: PIN_D[0],
+        pin_d1: PIN_D[1],
+        pin_d2: PIN_D[2],
+        pin_d3: PIN_D[3],
+        pin_d4: PIN_D[4],
+        pin_d5: PIN_D[5],
+        pin_d6: PIN_D[6],
+        pin_d7: PIN_D[7],
+        pin_vsync: PIN_VSYNC,
+        pin_href: PIN_HREF,
+        pin_pclk: PIN_PCLK,
+        xclk_freq_hz: XCLK_HZ,
+        ledc_timer: camera::ledc_timer_t_LEDC_TIMER_0,
+        ledc_channel: camera::ledc_channel_t_LEDC_CHANNEL_0,
+        pixel_format: camera::pixformat_t_PIXFORMAT_JPEG,
+        frame_size: camera::framesize_t_FRAMESIZE_SVGA,
+        jpeg_quality: 12,
         fb_count: 2,
-        fb_location: esp_idf_sys::camera_fb_location_t_CAMERA_FB_IN_PSRAM,
-        grab_mode: esp_idf_sys::camera_grab_mode_t_CAMERA_GRAB_LATEST,
+        fb_location: camera::camera_fb_location_t_CAMERA_FB_IN_PSRAM,
+        grab_mode: camera::camera_grab_mode_t_CAMERA_GRAB_LATEST,
         ..Default::default()
     };
 
-    let err = unsafe { esp_idf_sys::esp_camera_init(&camera_config) };
+    let err = unsafe { camera::esp_camera_init(&config) };
     if err != esp_idf_sys::ESP_OK {
         bail!("esp_camera_init ล้มเหลว รหัส: 0x{:x}", err);
     }
-
-    info!("เริ่มต้นกล้อง OV5640 สำเร็จ");
+    info!("เริ่มต้นกล้อง OV5640 สำเร็จ (XCLK={} Hz)", XCLK_HZ);
     Ok(())
+}
+
+/// Stop the camera and hold the sensor in reset (GPIO5 LOW).
+///
+/// Why: GPIO12 is camera D3 *and* the ESP32 flash-voltage strapping pin. If the sensor
+/// drives D3 HIGH at the moment of reset, the chip selects 1.8 V flash and fails to boot.
+/// Call this before any restart.
+pub fn power_off() {
+    unsafe {
+        camera::esp_camera_deinit();
+        esp_idf_sys::gpio_reset_pin(PIN_POWER);
+        esp_idf_sys::gpio_set_direction(PIN_POWER, esp_idf_sys::gpio_mode_t_GPIO_MODE_OUTPUT);
+        esp_idf_sys::gpio_set_level(PIN_POWER, 0);
+    }
+}
+
+/// Safe reboot: camera off first (see `power_off`), then restart.
+pub fn restart() -> ! {
+    power_off();
+    esp_idf_svc::hal::delay::FreeRtos::delay_ms(50);
+    unsafe { esp_idf_sys::esp_restart() }
 }

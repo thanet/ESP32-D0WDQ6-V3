@@ -28,3 +28,6 @@ CONFIG_OV2640_SUPPORT=y
 
 # ขยาย Stack ของ HTTP Server สำหรับส่งสตรีมภาพผ่าน Wi-Fi
 CONFIG_HTTPD_STACK_SIZE=8192
+
+# Use legacy I2C driver for esp32-camera SCCB so it doesn't conflict with esp-idf-hal's legacy I2C driver
+CONFIG_SCCB_HARDWARE_I2C_DRIVER_LEGACY=y
