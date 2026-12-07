@@ -53,15 +53,8 @@ fn main() -> Result<()> {
         info!("กดปุ่ม BOOT ค้างไว้ — เข้าโหมดตั้งค่า Wi-Fi");
     }
 
-    // Camera problems should not prevent Wi-Fi setup
-    let camera_ok = match camera::init_camera() {
-        Ok(()) => true,
-        Err(e) => {
-            error!("กล้องเริ่มต้นไม่สำเร็จ: {e}");
-            false
-        }
-    };
-
+    // Wi-Fi starts BEFORE the camera: the radio's start-up current burst corrupts
+    // camera data on this board (NO-SOI errors, even a watchdog crash).
     let store = WifiStore::new(nvs.clone())?;
     store.seed_defaults(DEFAULT_WIFI_SSID, DEFAULT_WIFI_PASS)?;
 
@@ -90,6 +83,16 @@ fn main() -> Result<()> {
     }
 
     wifi::spawn_reconnect_monitor(wifi.clone())?;
+
+    // Camera only in normal mode (setup mode doesn't need it).
+    // A camera failure still leaves the web page and Wi-Fi settings working.
+    let camera_ok = match camera::init_camera() {
+        Ok(()) => true,
+        Err(e) => {
+            error!("กล้องเริ่มต้นไม่สำเร็จ: {e}");
+            false
+        }
+    };
 
     let ip = wifi.lock().unwrap().wifi().sta_netif().get_ip_info()?.ip;
     let _web = http_server::start_web_server(wifi.clone(), store)?;

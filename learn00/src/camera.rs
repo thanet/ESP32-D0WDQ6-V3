@@ -18,7 +18,57 @@ const PIN_D: [i32; 8] = [2, 14, 35, 12, 27, 33, 34, 39]; // D0..D7
 // (verified with src/bin/jpeg_test.rs)
 const XCLK_HZ: i32 = 8_000_000;
 
+/// Start the camera. Resets the sensor first and retries, because after a watchdog
+/// or software reset the sensor keeps its power and can be stuck mid-I2C transfer.
 pub fn init_camera() -> Result<()> {
+    const ATTEMPTS: u32 = 3;
+    for attempt in 1..=ATTEMPTS {
+        reset_sensor();
+        match try_init() {
+            Ok(()) => return Ok(()),
+            Err(e) if attempt < ATTEMPTS => {
+                log::warn!("{e} — รีเซ็ตกล้องแล้วลองใหม่ ({attempt}/{ATTEMPTS})");
+                unsafe { camera::esp_camera_deinit() };
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!()
+}
+
+/// Hold the sensor in reset, and free the I2C bus in case the sensor is
+/// holding SDA low from a transfer that a reset cut off.
+fn reset_sensor() {
+    use esp_idf_svc::hal::delay::{Ets, FreeRtos};
+    use esp_idf_sys::{gpio_mode_t_GPIO_MODE_INPUT_OUTPUT_OD as OPEN_DRAIN, gpio_mode_t_GPIO_MODE_OUTPUT as OUTPUT};
+    unsafe {
+        esp_idf_sys::gpio_reset_pin(PIN_POWER);
+        esp_idf_sys::gpio_set_direction(PIN_POWER, OUTPUT);
+        esp_idf_sys::gpio_set_level(PIN_POWER, 0);
+        FreeRtos::delay_ms(200);
+        esp_idf_sys::gpio_set_level(PIN_POWER, 1);
+        FreeRtos::delay_ms(50);
+
+        // I2C bus recovery: release SDA, clock SCL 9 times, then send a STOP
+        for pin in [PIN_SDA, PIN_SCL] {
+            esp_idf_sys::gpio_reset_pin(pin); // also enables the pull-up
+            esp_idf_sys::gpio_set_direction(pin, OPEN_DRAIN);
+            esp_idf_sys::gpio_set_level(pin, 1);
+        }
+        for _ in 0..9 {
+            esp_idf_sys::gpio_set_level(PIN_SCL, 0);
+            Ets::delay_us(10);
+            esp_idf_sys::gpio_set_level(PIN_SCL, 1);
+            Ets::delay_us(10);
+        }
+        esp_idf_sys::gpio_set_level(PIN_SDA, 0);
+        Ets::delay_us(10);
+        esp_idf_sys::gpio_set_level(PIN_SDA, 1); // SDA rising while SCL high = STOP
+        Ets::delay_us(10);
+    }
+}
+
+fn try_init() -> Result<()> {
     let config = camera::camera_config_t {
         pin_pwdn: -1,
         pin_reset: PIN_POWER,
@@ -51,6 +101,16 @@ pub fn init_camera() -> Result<()> {
     let err = unsafe { camera::esp_camera_init(&config) };
     if err != esp_idf_sys::ESP_OK {
         bail!("esp_camera_init ล้มเหลว รหัส: 0x{:x}", err);
+    }
+
+    // Weakest pad drive (1x). Stronger drive makes the sharp signal edges ring on this
+    // board's camera wires: measured 0% corrupt frames at 1x vs ~50% at 3x/4x.
+    // (register 0x302C bits[7:6] = output drive capability)
+    unsafe {
+        let sensor = camera::esp_camera_sensor_get();
+        if let Some(set_reg) = sensor.as_ref().and_then(|s| s.set_reg) {
+            set_reg(sensor, 0x302C, 0xC0, 0x00);
+        }
     }
     info!("เริ่มต้นกล้อง OV5640 สำเร็จ (XCLK={} Hz)", XCLK_HZ);
     Ok(())

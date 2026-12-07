@@ -14,6 +14,8 @@ use esp_idf_svc::{
         Method,
     },
     io::Write,
+    ipv4,
+    netif::{EspNetif, NetifConfiguration},
     wifi::{AccessPointConfiguration, AuthMethod, ClientConfiguration, Configuration},
 };
 use log::{info, warn};
@@ -24,6 +26,7 @@ use std::{
 };
 
 pub const AP_SSID: &str = "ESP32-CAM-Setup";
+const AP_IP: Ipv4Addr = Ipv4Addr::new(192, 168, 71, 1);
 
 // ------------------------------------------------------------------ setup mode
 
@@ -33,6 +36,21 @@ pub fn run(wifi: SharedWifi, store: WifiStore, timeout: Option<Duration>) -> Res
     let ip = {
         let mut w = wifi.lock().unwrap();
         let _ = w.stop();
+
+        // The default hotspot tells phones to use 8.8.8.8 as DNS, so our DNS server
+        // never sees their lookups and no popup appears. Hand out our own IP instead.
+        let ap_netif = EspNetif::new_with_conf(&NetifConfiguration {
+            // must differ from the default AP netif ("WIFI_AP_DEF"), which still exists
+            key: "WIFI_AP_PORTAL".try_into().unwrap(),
+            ip_configuration: Some(ipv4::Configuration::Router(ipv4::RouterConfiguration {
+                dns: Some(AP_IP),
+                secondary_dns: None,
+                ..Default::default()
+            })),
+            ..NetifConfiguration::wifi_default_router()
+        })?;
+        w.wifi_mut().swap_netif_ap(ap_netif)?;
+
         // Mixed = hotspot + station, so the setup page can still scan for networks
         w.set_configuration(&Configuration::Mixed(
             ClientConfiguration::default(),
@@ -71,6 +89,7 @@ pub fn run(wifi: SharedWifi, store: WifiStore, timeout: Option<Duration>) -> Res
     // which makes the phone/laptop show the "sign in to network" popup.
     let target = format!("http://{ip}/wifi");
     server.fn_handler("/*", Method::Get, move |req| {
+        info!("portal: {} -> redirect", req.uri());
         req.into_response(302, Some("Found"), &[("Location", target.as_str())])?;
         Ok::<(), anyhow::Error>(())
     })?;

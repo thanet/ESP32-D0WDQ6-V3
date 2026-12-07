@@ -43,6 +43,10 @@ pub fn connect_with_retry(wifi: &SharedWifi, creds: &WifiCredentials, attempts: 
             Ok(()) => {
                 let ip = w.wifi().sta_netif().get_ip_info()?.ip;
                 info!("เชื่อมต่อ Wi-Fi สำเร็จ, IP = {ip}");
+                // Default "modem sleep" naps between packets -> jerky video. Keep the radio awake.
+                unsafe {
+                    esp_idf_svc::sys::esp_wifi_set_ps(esp_idf_svc::sys::wifi_ps_type_t_WIFI_PS_NONE);
+                }
                 return Ok(());
             }
             Err(e) => {
