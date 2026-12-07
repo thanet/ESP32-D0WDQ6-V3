@@ -31,3 +31,12 @@ CONFIG_HTTPD_STACK_SIZE=8192
 
 # Use legacy I2C driver for esp32-camera SCCB so it doesn't conflict with esp-idf-hal's legacy I2C driver
 CONFIG_SCCB_HARDWARE_I2C_DRIVER_LEGACY=y
+# OV5640 autofocus — OFF: this board's camera module is fixed-focus (no focus motor).
+# Measured 2026-12-07: the AF firmware loads and reports "focused", but image sharpness
+# is the same before and after focusing. Set to y for an AF module (camera_control.rs
+# supports it; focusing takes ~4 s here because the sensor clock is slow).
+CONFIG_CAMERA_AF_SUPPORT=n
+
+# Full CPU speed and a bigger TCP send buffer for smoother video streaming
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=16384

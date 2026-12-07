@@ -140,7 +140,8 @@
   <tr><td>จำชื่อและรหัส Wi-Fi ไว้ในแฟลช (ไม่หายเมื่อรีบูต)</td><td><code>wifi_store.rs</code></td></tr>
   <tr><td>เชื่อมต่อ Wi-Fi ลองใหม่ 5 ครั้ง และต่อใหม่อัตโนมัติเมื่อหลุด</td><td><code>wifi.rs</code></td></tr>
   <tr><td>ถ้าต่อไม่ได้ เปิด Hotspot <code>ESP32-CAM-Setup</code> + หน้าเว็บตั้งค่า</td><td><code>captive_portal.rs</code></td></tr>
-  <tr><td>หน้าเว็บหลัก (พอร์ต 80) และสตรีมภาพ MJPEG (พอร์ต 81)</td><td><code>http_server.rs</code></td></tr>
+  <tr><td>หน้าเว็บควบคุมกล้อง (พอร์ต 80), ถ่ายภาพนิ่ง และสตรีมภาพ MJPEG (พอร์ต 81)</td><td><code>http_server.rs</code> + <code>index.html</code></td></tr>
+  <tr><td>ปรับค่ากล้อง (ความละเอียด, ความสว่าง, white balance, XCLK …) และจำไว้ในแฟลช</td><td><code>camera_control.rs</code></td></tr>
   <tr><td>ลำดับการบูต — เชื่อมทุกอย่างเข้าด้วยกัน</td><td><code>main.rs</code></td></tr>
 </table>
 
@@ -231,7 +232,8 @@ Windows จำกัดความยาว path ที่ 260 ตัวอั�
 ├── bindings.h             <span class="c"># ให้ Rust เรียกฟังก์ชัน C ของไลบรารีกล้อง</span>
 └── src/
     ├── main.rs            <span class="c"># จุดเริ่มโปรแกรม</span>
-    ├── camera.rs  wifi.rs  wifi_store.rs  captive_portal.rs  http_server.rs
+    ├── camera.rs  camera_control.rs  wifi.rs  wifi_store.rs  captive_portal.rs  http_server.rs
+    ├── index.html         <span class="c"># หน้าเว็บ (ฝังในเฟิร์มแวร์ด้วย include_str!)</span>
     └── bin/               <span class="c"># โปรแกรมแยก (diagnostic) รันด้วย --bin</span></code></pre>
 
 <h3>4.3 ไฟล์ตั้งค่าสำคัญ</h3>
@@ -664,9 +666,52 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
 <p><b>เครื่องมือวัดในตัว</b> (ใช้ตามหาปัญหาในบท 11.2):</p>
 <ul>
   <li>ลูปสตรีมพิมพ์สถิติทุก 5 วินาที: <code>สตรีม: 8.1 fps, เฉลี่ย 27 KB/เฟรม, อ่านเฟรมพลาด 0 ครั้ง</code> — รู้ทันทีว่าช้าเพราะกล้องหรือเพราะเครือข่าย</li>
-  <li>หน้า <code>/tune</code> ปรับค่าสดๆ โดยไม่ต้องอัปโหลดใหม่:
-    <code>/tune?drive=0</code> (แรงขับขากล้อง 0–3), <code>/tune?quality=10</code> (คุณภาพ JPEG), <code>/tune?tx=60</code> (กำลังส่ง Wi-Fi หน่วย 0.25 dBm) — ค่าจะหายเมื่อรีบูต พอเจอค่าที่ดีแล้วค่อยใส่ลงโค้ด</li>
+  <li>สตรีมตรวจทุกเฟรมด้วย <code>jpeg_ok()</code> ก่อนส่ง: ต้องขึ้นต้นด้วย <code>FF D8</code>, จบด้วย <code>FF D9</code> และข้อมูลข้างในห้ามมี marker ผิดรูปแบบ — เฟรมเสียถูกทิ้ง (นับใน log ว่า <code>ภาพเสีย(ทิ้ง)</code>) เพราะเบราว์เซอร์มักหยุดแสดงสตรีมทันทีที่เจอเฟรมเสียเฟรมเดียว</li>
 </ul>
+<p><b>API ของพอร์ต 80</b> — หน้าเว็บเรียกใช้ และเราเรียกเองด้วย <code>curl</code> ก็ได้:</p>
+<table>
+  <tr><th>URL</th><th>ทำอะไร</th></tr>
+  <tr><td><code>/status</code></td><td>ค่ากล้องทั้งหมดเป็น JSON</td></tr>
+  <tr><td><code>/control?var=brightness&amp;val=1</code></td><td>เปลี่ยนค่า 1 อย่าง (บันทึกลงแฟลชด้วย)</td></tr>
+  <tr><td><code>/control?var=reset</code></td><td>ล้างค่าที่บันทึก แล้วรีบูต</td></tr>
+  <tr><td><code>/capture</code></td><td>ภาพนิ่ง 1 ภาพ (JPEG)</td></tr>
+  <tr><td><code>/reg?addr=0x3029</code> / <code>&amp;val=0x03</code></td><td>อ่าน/เขียนรีจิสเตอร์ของเซนเซอร์โดยตรง (สำหรับทดลอง)</td></tr>
+</table>
+
+<h3>9.6 <code>index.html</code> — ตัวดูสตรีมที่ไม่ค้าง</h3>
+<p>วิธีง่ายที่สุดคือ <code>&lt;img src=".../stream"&gt;</code> แต่ถ้าการเชื่อมต่อช้าจนบอร์ดตัดทิ้ง (<code>httpd_sock_err: error in send : 11</code>) แท็ก <code>img</code> ถือว่า "จบปกติ" และค้างภาพสุดท้ายไว้ตลอด ไม่มี event ให้รู้ตัว เราจึงอ่านสตรีมเองด้วย <code>fetch()</code>:</p>
+<pre><code><span class="c">// แต่ละส่วน = "--frame\r\n...Content-Length: N\r\n\r\n" + JPEG N ไบต์</span>
+<span class="k">const</span> reader = (<span class="k">await</span> fetch(STREAM_URL, { signal })).body.getReader();
+...หา header → อ่านความยาว → ตัด N ไบต์ → showFrame(bytes)
+
+<span class="c">// watchdog: ไม่มีเฟรมใหม่ 4 วินาที → ตัดแล้วต่อใหม่</span>
+setInterval(() =&gt; {
+  <span class="k">if</span> (performance.now() - lastFrame &gt; 4000) abort.abort();
+}, 1000);</code></pre>
+<p>ได้ของแถม: นับ fps และจำนวนครั้งที่ต่อใหม่ แสดงใต้ภาพ</p>
+
+<h3>9.7 <code>camera_control.rs</code> — ปรับค่ากล้องและจำไว้</h3>
+<p><b>หน้าที่:</b> แปลง "ชื่อการตั้งค่า" จากหน้าเว็บ เป็นการเรียกฟังก์ชันของไดรเวอร์ภาษา C และบันทึกลง NVS เพื่อคืนค่าตอนบูต</p>
+<pre><code><span class="c">// ไดรเวอร์เก็บฟังก์ชันไว้เป็น Option&lt;fn&gt; (เซนเซอร์บางรุ่นไม่มีบางฟีเจอร์)</span>
+<span class="c">// macro นี้ช่วยให้ไม่ต้องเขียน match ซ้ำ 30 ครั้ง</span>
+<span class="k">macro_rules!</span> call {
+    ($f:ident $(, $arg:expr)*) =&gt; {
+        <span class="k">match unsafe</span> { (*s).$f } {
+            Some(f) =&gt; <span class="k">unsafe</span> { f(s $(, $arg)*) },
+            None =&gt; bail!(<span class="p">"กล้องรุ่นนี้ไม่รองรับ '{var}'"</span>),
+        }
+    };
+}
+
+<span class="k">let</span> rc = <span class="k">match</span> var {
+    <span class="p">"brightness"</span> =&gt; { in_range(-2, 2)?; call!(set_brightness, val) }
+    <span class="p">"hmirror"</span>    =&gt; call!(set_hmirror, val),
+    <span class="p">"xclk"</span>       =&gt; ...   <span class="c">// เปลี่ยนนาฬิกา แล้วตั้ง framesize ซ้ำให้คำนวณ PLL ใหม่</span>
+    _ =&gt; bail!(<span class="p">"ไม่รู้จักการตั้งค่า '{var}'"</span>),
+};</code></pre>
+<p><code>CameraSettings</code> ออกแบบเหมือน <code>WifiStore</code> (บท 9.2): ห่อ <code>EspNvs</code> ด้วย <code>Arc&lt;Mutex&gt;</code>, เมธอด <code>set()</code> = apply + บันทึก, <code>restore()</code> = คืนค่าทั้งหมดตอนบูต เรียงลำดับให้ <code>xclk</code> และ <code>framesize</code> มาก่อน เพราะสองค่านี้รีเซ็ตจังหวะเวลาของเซนเซอร์</p>
+<div class="box tip"><b>ทำไมเริ่มกล้องที่ UXGA แล้วค่อยลดเป็น SVGA?</b>
+ไดรเวอร์จองบัฟเฟอร์ภาพตามขนาดที่ใช้ตอน <code>esp_camera_init</code> ถ้าเริ่มที่ SVGA แล้วผู้ใช้เลือก UXGA ภายหลัง ภาพจะใหญ่เกินบัฟเฟอร์ จึงเริ่มที่ใหญ่สุดที่หน้าเว็บมีให้เลือก (PSRAM 8 MB เหลือเฟือ) แล้วลดลงทันที</div>
 
 <!-- =============================================================== -->
 <h2 id="main"><span class="num">10</span>เชื่อมทุกโมดูลใน main.rs</h2>
@@ -744,7 +789,7 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
 <pre><code><span class="p">PS&gt;</span> curl.exe -s --max-time 6 http://192.168.1.49:81/stream -o s.bin
 <span class="p">PS&gt;</span> python tools/split_mjpeg.py s.bin out
 878 KB, 27 frames, corrupt 0 (0%)</code></pre>
-<p><b>ตั้งสมมติฐานแล้วทดสอบทีละข้อ</b> ด้วยหน้า <code>/tune</code> (เปลี่ยนค่า → วัด → เทียบ):</p>
+<p><b>ตั้งสมมติฐานแล้วทดสอบทีละข้อ</b> ด้วย <code>/control?var=drive&amp;val=N</code> และ <code>var=tx</code> (เปลี่ยนค่า → วัด → เทียบ):</p>
 <table>
   <tr><th>สมมติฐาน</th><th>ทดลอง</th><th>ภาพเสีย</th><th>สรุป</th></tr>
   <tr><td>คลื่น Wi-Fi รบกวนสายกล้อง</td><td>ลดกำลังส่ง 19.5 → 7 dBm</td><td>50–60% ทุกระดับ</td><td>❌ ไม่ใช่</td></tr>
@@ -760,14 +805,27 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
 <p><b>แก้ 2 ชั้น:</b> (1) เริ่ม Wi-Fi ให้เสร็จก่อน แล้วค่อยเริ่มกล้อง (2) <code>reset_sensor()</code> + ลองใหม่ 3 ครั้ง ในกรณีที่กล้องค้างมาจากรอบก่อน</p>
 
 <h3>11.4 คุณภาพวิดีโอ: ปรับอะไรได้บ้าง</h3>
-<p>ตอนนี้ได้ SVGA 800×600, ประมาณ 8 fps, ~27 KB/เฟรม ข้อจำกัดหลักคือ XCLK 8 MHz (บอร์ดนี้รับ 20 MHz ไม่ได้)</p>
+<p>หลังแก้แรงขับขาเป็น 1x ลองเพิ่ม XCLK จากหน้าเว็บ (ขั้นสูง → XCLK) แล้วดู log <code>ภาพเสีย(ทิ้ง)</code>: <b>10 MHz = 0 ภาพเสีย</b>, สูงกว่านั้นภาพเสียเยอะ จึงใช้ 10 MHz เป็นค่าเริ่มต้น (กล้องเริ่มที่ 8 MHz ก่อนเพื่อให้ตรวจพบเซนเซอร์ได้แน่นอน แล้วค่อยเร่ง)</p>
+<p>ความเร็วโดยประมาณที่ 10 MHz: SVGA ~10 fps, HD 1280×720 ~1–2 fps — ใช้ SVGA/XGA สำหรับวิดีโอ และ HD/UXGA สำหรับภาพนิ่ง</p>
 <table>
   <tr><th>ต้องการ</th><th>ปรับ</th><th>แลกกับ</th></tr>
-  <tr><td>ลื่นขึ้น (fps มากขึ้น)</td><td><code>FRAMESIZE_VGA</code> 640×480 หรือลองเพิ่ม XCLK ทีละนิด (เช่น 10 MHz) แล้ววัด % ภาพเสีย</td><td>ภาพเล็กลง / เสี่ยงภาพเสีย</td></tr>
+  <tr><td>ลื่นขึ้น (fps มากขึ้น)</td><td>ความละเอียด VGA 640×480</td><td>ภาพเล็กลง</td></tr>
   <tr><td>ภาพคมขึ้น</td><td><code>jpeg_quality</code> 12 → 10 (ตัวเลขน้อย = คุณภาพสูง)</td><td>เฟรมใหญ่ขึ้น fps ลด</td></tr>
   <tr><td>ภาพละเอียดขึ้น</td><td><code>FRAMESIZE_HD</code> 1280×720</td><td>fps ลดมาก</td></tr>
-  <tr><td>ฉากย้อนแสง (ฟ้าสว่าง ในร่มมืด)</td><td>ผ่าน <code>sensor</code>: <code>set_aec2</code>, <code>set_ae_level</code>, <code>set_whitebal</code></td><td>ต้องทดลองตามสถานที่</td></tr>
+  <tr><td>ฉากย้อนแสง (ฟ้าสว่าง ในร่มมืด)</td><td>แสงและสี → ชดเชยแสง (+1/+2), AEC DSP</td><td>ต้องทดลองตามสถานที่</td></tr>
+  <tr><td>ภาพขุ่น/มัว</td><td>ดูว่ายังมี <b>ฟิล์มกันรอยใสๆ</b> ติดหน้าเลนส์ หรือมีรอยนิ้วมือไหม</td><td>—</td></tr>
 </table>
+
+<h3>11.5 กรณีศึกษา: Autofocus "สำเร็จ" แต่ภาพไม่ชัดขึ้น</h3>
+<p>OV5640 มีไมโครคอนโทรลเลอร์ตัวเล็กข้างในสำหรับโฟกัส เราโหลดเฟิร์มแวร์ให้มันได้ แต่ปุ่มโฟกัสตอบ <code>rc=-1</code> จึงทดลองผ่าน <code>/reg</code> ทีละขั้น:</p>
+<ol>
+  <li>อ่านสถานะ <code>0x3029</code> = <code>0x10</code> ("โฟกัสแล้ว") → เฟิร์มแวร์ทำงานอยู่</li>
+  <li>สั่งโฟกัสเอง (<code>0x3023=1</code>, <code>0x3022=0x03</code>) แล้วจับเวลา → เสร็จใน <b>~4 วินาที</b> แต่ไดรเวอร์รอแค่ 2 วินาที (ชิปโฟกัสใช้นาฬิกาเดียวกับเซนเซอร์ ซึ่งช้าเพราะ XCLK ต่ำ) → แก้โดยเขียน <code>af_command()</code> เองให้รอได้ 8 วินาที</li>
+  <li>เทียบความคม (ค่าความแปรปรวนของขอบภาพ) ระหว่าง "ปล่อยเลนส์" กับ "โฟกัส": 147 กับ 151 — <b>แทบไม่ต่าง</b></li>
+</ol>
+<p><b>สรุป:</b> โมดูลกล้องของบอร์ดนี้เป็นแบบ <b>fixed-focus</b> (ไม่มีมอเตอร์ขยับเลนส์) ชิปตอบว่า "โฟกัสแล้ว" เสมอเพราะไม่รู้ว่าไม่มีมอเตอร์ จึงปิด <code>CONFIG_CAMERA_AF_SUPPORT</code> ไว้ (โค้ดยังอยู่ ใช้ได้ทันทีถ้าเปลี่ยนเป็นโมดูล AF)</p>
+<div class="box key"><b>บทเรียน</b>
+"รายงานว่าสำเร็จ" ไม่เท่ากับ "ได้ผลจริง" — วัดผลลัพธ์ที่เราต้องการ (ความคมของภาพ) โดยตรง ไม่ใช่เชื่อแค่ค่าสถานะ</div>
 
 <!-- =============================================================== -->
 <h2 id="exercise"><span class="num">12</span>แบบฝึกหัด</h2>
@@ -779,8 +837,9 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
   <li><b>เพิ่มหน้า <code>/capture</code></b> — ถ่ายภาพ 1 ภาพ ตอบกลับเป็น <code>image/jpeg</code> (ดูโค้ดสตรีมเป็นตัวอย่าง แต่ส่งเฟรมเดียว)</li>
   <li><b>สร้างโมดูล <code>led.rs</code></b> ตามบท 8.2 ให้ LED ติดเมื่อต่อ Wi-Fi ได้ และกระพริบในโหมดตั้งค่า</li>
   <li><b>ตั้งรหัสผ่านให้ hotspot</b> — เปลี่ยน <code>AuthMethod::None</code> เป็น <code>WPA2Personal</code> และใส่ <code>password</code> (8 ตัวขึ้นไป)</li>
-  <li><b>ทดลองแบบนักวิทยาศาสตร์</b> — ใช้ <code>/tune?drive=3</code> แล้ววัด % ภาพเสียด้วยสคริปต์ในบท 11.2 เทียบกับ <code>drive=0</code></li>
-  <li><b>ท้าทาย:</b> เพิ่มการตั้งค่าคุณภาพ JPEG จากหน้าเว็บ และบันทึกลง NVS (สร้างโมดูล <code>settings_store.rs</code> เลียนแบบ <code>wifi_store.rs</code>)</li>
+  <li><b>ทดลองแบบนักวิทยาศาสตร์</b> — ใช้ <code>/control?var=drive&amp;val=3</code> แล้ววัด % ภาพเสียด้วยสคริปต์ในบท 11.2 เทียบกับ <code>val=0</code></li>
+  <li><b>เพิ่มการตั้งค่าใหม่</b> — เพิ่ม 1 แถวใน <code>SECTIONS</code> ของ <code>index.html</code> และ 1 กรณีใน <code>match var</code> ของ <code>camera_control.rs</code> (เช่น <code>"denoise"</code> มีแล้ว ลองดูเป็นตัวอย่าง)</li>
+  <li><b>ท้าทาย:</b> เพิ่มปุ่ม "ถ่ายภาพทุก 1 นาที" ที่บันทึกภาพลงเครื่องอัตโนมัติ (JavaScript <code>setInterval</code> + <code>/capture</code>)</li>
 </ol>
 
 <!-- =============================================================== -->
@@ -810,7 +869,9 @@ espup install</code></pre>
 <table>
   <tr><th>ต้องการ</th><th>ทำอย่างไร</th></tr>
   <tr><td>ดูภาพกล้อง</td><td>เปิด <code>http://&lt;IP&gt;/</code> (IP ดูจาก log ตอนบูต)</td></tr>
-  <tr><td>ปรับกล้อง/Wi-Fi สดๆ</td><td><code>http://&lt;IP&gt;/tune?drive=0&amp;quality=12</code> (หายเมื่อรีบูต)</td></tr>
+  <tr><td>ปรับกล้อง</td><td>แผงด้านซ้ายของ <code>http://&lt;IP&gt;/</code> หรือ <code>/control?var=quality&amp;val=10</code> (จำไว้ในแฟลช)</td></tr>
+  <tr><td>ภาพนิ่ง</td><td>ปุ่ม 📷 หรือ <code>http://&lt;IP&gt;/capture</code></td></tr>
+  <tr><td>คืนค่ากล้องเริ่มต้น</td><td>ปุ่ม "คืนค่าเริ่มต้น" หรือ <code>/control?var=reset</code></td></tr>
   <tr><td>เปลี่ยน Wi-Fi (ตอนต่ออยู่)</td><td>เปิด <code>http://&lt;IP&gt;/wifi</code></td></tr>
   <tr><td>เข้าโหมดตั้งค่าเอง</td><td>กดปุ่ม <b>GIO0</b> ค้าง แล้วกด <b>REST</b> → ต่อ Wi-Fi <code>ESP32-CAM-Setup</code></td></tr>
   <tr><td>อัปโหลดไม่ได้ (flash error)</td><td><b>ถอด USB → กดปุ่ม GIO0 ค้างไว้ → เสียบ USB → ปล่อย GIO0</b> (ชิปจะรออยู่ในโหมดอัปโหลด กล้องยังไม่เริ่ม) แล้วอัปโหลดด้วย <code>espflash flash --before no-reset ...</code></td></tr>

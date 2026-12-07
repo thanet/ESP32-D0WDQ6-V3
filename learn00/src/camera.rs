@@ -90,7 +90,9 @@ fn try_init() -> Result<()> {
         ledc_timer: camera::ledc_timer_t_LEDC_TIMER_0,
         ledc_channel: camera::ledc_channel_t_LEDC_CHANNEL_0,
         pixel_format: camera::pixformat_t_PIXFORMAT_JPEG,
-        frame_size: camera::framesize_t_FRAMESIZE_SVGA,
+        // Frame buffers are sized for this frame size at init, so start at the largest
+        // size the web page offers (UXGA) and switch down right after (below).
+        frame_size: camera::framesize_t_FRAMESIZE_UXGA,
         jpeg_quality: 12,
         fb_count: 2,
         fb_location: camera::camera_fb_location_t_CAMERA_FB_IN_PSRAM,
@@ -110,6 +112,10 @@ fn try_init() -> Result<()> {
         let sensor = camera::esp_camera_sensor_get();
         if let Some(set_reg) = sensor.as_ref().and_then(|s| s.set_reg) {
             set_reg(sensor, 0x302C, 0xC0, 0x00);
+        }
+        // Default stream size: SVGA 800x600 (camera_control may restore a saved size)
+        if let Some(set_framesize) = sensor.as_ref().and_then(|s| s.set_framesize) {
+            set_framesize(sensor, camera::framesize_t_FRAMESIZE_SVGA);
         }
     }
     info!("เริ่มต้นกล้อง OV5640 สำเร็จ (XCLK={} Hz)", XCLK_HZ);

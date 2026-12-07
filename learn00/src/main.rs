@@ -1,4 +1,5 @@
 mod camera;
+mod camera_control;
 mod captive_portal;
 mod http_server;
 mod wifi;
@@ -22,6 +23,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+use camera_control::CameraSettings;
 use wifi::SharedWifi;
 use wifi_store::WifiStore;
 
@@ -57,6 +59,7 @@ fn main() -> Result<()> {
     // camera data on this board (NO-SOI errors, even a watchdog crash).
     let store = WifiStore::new(nvs.clone())?;
     store.seed_defaults(DEFAULT_WIFI_SSID, DEFAULT_WIFI_PASS)?;
+    let cam_settings = CameraSettings::new(nvs.clone())?;
 
     let wifi: SharedWifi = Arc::new(Mutex::new(BlockingWifi::wrap(
         EspWifi::new(peripherals.modem, sys_loop.clone(), Some(nvs))?,
@@ -87,7 +90,11 @@ fn main() -> Result<()> {
     // Camera only in normal mode (setup mode doesn't need it).
     // A camera failure still leaves the web page and Wi-Fi settings working.
     let camera_ok = match camera::init_camera() {
-        Ok(()) => true,
+        Ok(()) => {
+            camera_control::init_autofocus();
+            cam_settings.restore(); // settings saved from the web page last time
+            true
+        }
         Err(e) => {
             error!("กล้องเริ่มต้นไม่สำเร็จ: {e}");
             false
@@ -95,7 +102,7 @@ fn main() -> Result<()> {
     };
 
     let ip = wifi.lock().unwrap().wifi().sta_netif().get_ip_info()?.ip;
-    let _web = http_server::start_web_server(wifi.clone(), store)?;
+    let _web = http_server::start_web_server(wifi.clone(), store, cam_settings)?;
     let _stream = if camera_ok {
         Some(http_server::start_stream_server()?)
     } else {

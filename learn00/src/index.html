@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32-CAM OV5640</title>
+<style>
+  :root { --bg:#111; --panel:#1c1f24; --line:#2e333b; --text:#e8e8e8; --muted:#9aa3ad; --accent:#3d8bfd; --ok:#2fb36d; --bad:#e5534b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; flex:1; }
+  header a { color:var(--accent); text-decoration:none; }
+  #menuBtn { display:none; }
+  .wrap { display:flex; align-items:flex-start; }
+  aside { width:320px; flex:none; padding:12px 16px; background:var(--panel); border-right:1px solid var(--line);
+          height:calc(100vh - 45px); overflow-y:auto; }
+  main { flex:1; padding:16px; text-align:center; }
+  details { border-bottom:1px solid var(--line); padding:6px 0; }
+  summary { cursor:pointer; font-weight:600; padding:4px 0; }
+  .row { display:flex; align-items:center; gap:8px; margin:7px 0; }
+  .row label { width:110px; flex:none; color:var(--muted); }
+  .row input[type=range], .row select { flex:1; min-width:0; }
+  .row output { width:36px; text-align:right; font-variant-numeric:tabular-nums; }
+  select { background:#0d0f12; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:3px; }
+  .switch { flex:1; text-align:left; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.secondary { background:#3a404a; }
+  button.danger { background:var(--bad); }
+  .buttons { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:12px 0; }
+  #view { position:relative; display:inline-block; max-width:100%; }
+  #img { max-width:100%; min-width:320px; min-height:240px; border:2px solid var(--line); background:#000; display:block; }
+  #overlay { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+             background:rgba(0,0,0,.55); font-size:16px; }
+  #info { color:var(--muted); font-variant-numeric:tabular-nums; }
+  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); padding:8px 14px; border-radius:6px;
+           background:#333; opacity:0; transition:opacity .3s; pointer-events:none; }
+  #toast.show { opacity:1; }
+  .hint { color:var(--muted); font-size:12px; margin:2px 0 6px; }
+  @media (max-width: 800px) {
+    #menuBtn { display:inline-block; }
+    .wrap { flex-direction:column; }
+    aside { width:100%; height:auto; display:none; border-right:0; border-bottom:1px solid var(--line); }
+    aside.open { display:block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button id="menuBtn" class="secondary" onclick="document.querySelector('aside').classList.toggle('open')">☰ ตั้งค่า</button>
+  <h1>ESP32-CAM OV5640</h1>
+  <a href="/wifi">⚙ Wi-Fi</a>
+</header>
+
+<div class="wrap">
+  <aside id="panel"></aside>
+
+  <main>
+    <div class="buttons">
+      <button id="streamBtn">⏹ หยุดสตรีม</button>
+      <button id="stillBtn" class="secondary">📷 ถ่ายภาพนิ่ง</button>
+      <button id="saveBtn" class="secondary">💾 บันทึกภาพ</button>
+      <button id="focusBtn" class="secondary">🎯 โฟกัส</button>
+    </div>
+    <div id="view">
+      <img id="img" alt="">
+      <div id="overlay">กำลังเชื่อมต่อ…</div>
+    </div>
+    <p id="info"></p>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+// ---------- settings panel (built from this table) ----------
+// [id, label, type, options]  type: range [min,max] | check | select [[value,text],...]
+const SECTIONS = [
+  ['ภาพ', true, [
+    ['framesize', 'ความละเอียด', 'select', [[15,'UXGA 1600×1200'],[14,'SXGA 1280×1024'],[13,'HD 1280×720'],[12,'XGA 1024×768'],
+                                           [11,'SVGA 800×600'],[10,'VGA 640×480'],[9,'HVGA 480×320'],[8,'CIF 400×296'],[6,'QVGA 320×240']]],
+    ['quality', 'คุณภาพ JPEG', 'range', [4, 63], 'น้อย = ชัดขึ้น แต่ไฟล์ใหญ่ fps ลด'],
+    ['brightness', 'ความสว่าง', 'range', [-2, 2]],
+    ['contrast', 'คอนทราสต์', 'range', [-2, 2]],
+    ['saturation', 'ความอิ่มสี', 'range', [-2, 2]],
+    ['sharpness', 'ความคม', 'range', [-3, 3]],
+    ['denoise', 'ลดนอยส์', 'range', [0, 8]],
+    ['special_effect', 'เอฟเฟกต์', 'select', [[0,'ไม่มี'],[1,'เนกาทีฟ'],[2,'ขาวดำ'],[3,'โทนแดง'],[4,'โทนเขียว'],[5,'โทนฟ้า'],[6,'ซีเปีย']]],
+    ['hmirror', 'กลับซ้าย-ขวา', 'check'],
+    ['vflip', 'กลับบน-ล่าง', 'check'],
+  ]],
+  ['แสงและสี', false, [
+    ['awb', 'White balance อัตโนมัติ', 'check'],
+    ['awb_gain', 'AWB gain', 'check'],
+    ['wb_mode', 'โหมด WB', 'select', [[0,'อัตโนมัติ'],[1,'แดดจ้า'],[2,'เมฆมาก'],[3,'สำนักงาน'],[4,'ในบ้าน']]],
+    ['aec', 'รับแสงอัตโนมัติ (AEC)', 'check'],
+    ['aec2', 'AEC DSP', 'check'],
+    ['ae_level', 'ชดเชยแสง', 'range', [-2, 2], 'ฉากย้อนแสง: เพิ่มค่านี้'],
+    ['aec_value', 'ค่ารับแสง', 'range', [0, 1200], 'ใช้เมื่อปิด AEC'],
+    ['agc', 'Gain อัตโนมัติ (AGC)', 'check'],
+    ['agc_gain', 'Gain', 'range', [0, 30], 'ใช้เมื่อปิด AGC'],
+    ['gainceiling', 'Gain สูงสุด', 'select', [[0,'2x'],[1,'4x'],[2,'8x'],[3,'16x'],[4,'32x'],[5,'64x'],[6,'128x']]],
+  ]],
+  ['ปรับแต่งเซนเซอร์', false, [
+    ['bpc', 'BPC (พิกเซลดำเสีย)', 'check'],
+    ['wpc', 'WPC (พิกเซลขาวเสีย)', 'check'],
+    ['raw_gma', 'Raw gamma', 'check'],
+    ['lenc', 'แก้ขอบเลนส์มืด', 'check'],
+    ['dcw', 'DCW (ย่อภาพ)', 'check'],
+    ['colorbar', 'แถบสีทดสอบ', 'check'],
+    ['af', 'โฟกัสต่อเนื่อง', 'check'],
+  ]],
+  ['ขั้นสูง (บอร์ดนี้)', false, [
+    ['xclk', 'XCLK', 'select', [[8,'8 MHz'],[10,'10 MHz (แนะนำ)'],[12,'12 MHz'],[16,'16 MHz'],[20,'20 MHz']],
+      'สูง = fps มากขึ้น แต่อาจภาพเสีย ดู log "ภาพเสีย(ทิ้ง)"'],
+    ['drive', 'แรงขับขากล้อง', 'select', [[0,'1x (แนะนำ)'],[1,'2x'],[2,'3x'],[3,'4x']]],
+    ['tx', 'กำลังส่ง Wi-Fi', 'select', [[84,'21 dBm'],[78,'19.5 dBm'],[60,'15 dBm'],[44,'11 dBm'],[34,'8.5 dBm']]],
+  ]],
+];
+
+const $ = (id) => document.getElementById(id);
+const panel = $('panel');
+
+function toast(msg, ok = true) {
+  const t = $('toast');
+  t.textContent = msg; t.style.background = ok ? '#2f6b47' : '#8a2f2a';
+  t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+async function control(id, val) {
+  try {
+    const r = await fetch(`/control?var=${id}&val=${val}`);
+    const text = await r.text();
+    toast(r.ok ? `${id} = ${val}` : text, r.ok);
+    if (r.ok && id === 'framesize') restartStream();   // new size: reconnect for a clean start
+    return r.ok;
+  } catch (e) { toast('ส่งคำสั่งไม่สำเร็จ', false); return false; }
+}
+
+for (const [title, open, items] of SECTIONS) {
+  const d = document.createElement('details'); d.open = open;
+  d.innerHTML = `<summary>${title}</summary>`;
+  for (const [id, label, type, opt, hint] of items) {
+    const row = document.createElement('div'); row.className = 'row';
+    let html = `<label for="${id}">${label}</label>`;
+    if (type === 'range') html += `<input type="range" id="${id}" min="${opt[0]}" max="${opt[1]}"><output id="${id}_v"></output>`;
+    if (type === 'check') html += `<span class="switch"><input type="checkbox" id="${id}"></span>`;
+    if (type === 'select') html += `<select id="${id}">${opt.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+    row.innerHTML = html; d.appendChild(row);
+    if (hint) { const h = document.createElement('div'); h.className = 'hint'; h.textContent = hint; d.appendChild(h); }
+    const el = row.querySelector('input,select');
+    if (type === 'range') el.oninput = () => $(id + '_v').textContent = el.value;
+    el.onchange = () => control(id, type === 'check' ? (el.checked ? 1 : 0) : el.value);
+  }
+  panel.appendChild(d);
+}
+const bottom = document.createElement('div'); bottom.className = 'buttons';
+bottom.innerHTML = `<button class="danger" id="resetBtn">↺ คืนค่าเริ่มต้น</button>`;
+panel.appendChild(bottom);
+$('resetBtn').onclick = async () => {
+  if (!confirm('ล้างการตั้งค่ากล้องทั้งหมดและรีบูต?')) return;
+  await fetch('/control?var=reset').catch(() => {});
+  toast('กำลังรีบูต…'); setTimeout(() => location.reload(), 8000);
+};
+
+let afAvailable = false;
+async function loadStatus() {
+  try {
+    const s = await (await fetch('/status')).json();
+    for (const [id, v] of Object.entries(s)) {
+      const el = $(id); if (!el) continue;
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+      if ($(id + '_v')) $(id + '_v').textContent = v;
+    }
+    afAvailable = s.af >= 0;
+    $('focusBtn').style.display = afAvailable ? '' : 'none';
+    if (!afAvailable && $('af')) $('af').closest('.row').style.display = 'none';
+  } catch (e) { toast('อ่านค่ากล้องไม่ได้', false); }
+}
+loadStatus();
+
+// ---------- stream viewer ----------
+// We read the MJPEG stream with fetch() instead of <img src=...> so we can see every
+// frame arrive. If nothing arrives for 4 s (Wi-Fi hiccup, board busy) we reconnect —
+// an <img> would just freeze on the last frame forever.
+const STREAM_URL = `http://${location.hostname}:81/stream`;
+const img = $('img');
+let streaming = false, abort = null, lastFrame = 0, frames = 0, reconnects = 0, frameUrl = null, lastBytes = null;
+
+function showFrame(bytes) {
+  lastBytes = bytes;
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+  img.src = url;
+  if (frameUrl) URL.revokeObjectURL(frameUrl);   // free the previous frame's memory
+  frameUrl = url;
+  lastFrame = performance.now(); frames++;
+  $('overlay').style.display = 'none';
+}
+
+function indexOf(buf, pat, from = 0) {
+  outer: for (let i = from; i <= buf.length - pat.length; i++) {
+    for (let j = 0; j < pat.length; j++) if (buf[i + j] !== pat[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+const CRLFCRLF = [13, 10, 13, 10];
+async function readStream() {
+  abort = new AbortController();
+  const res = await fetch(STREAM_URL + '?t=' + Date.now(), { signal: abort.signal });
+  const reader = res.body.getReader();
+  let buf = new Uint8Array(0);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) throw new Error('stream ended');
+    const joined = new Uint8Array(buf.length + value.length);
+    joined.set(buf); joined.set(value, buf.length); buf = joined;
+    // a part = "--frame\r\nContent-Type: ...\r\nContent-Length: N\r\n\r\n" + N bytes of JPEG
+    for (;;) {
+      const end = indexOf(buf, CRLFCRLF);
+      if (end < 0) break;
+      const header = new TextDecoder().decode(buf.subarray(0, end));
+      const m = /Content-Length:\s*(\d+)/i.exec(header);
+      if (!m) { buf = buf.subarray(end + 4); continue; }
+      const start = end + 4, len = +m[1];
+      if (buf.length < start + len) break;            // wait for the rest of the frame
+      showFrame(buf.slice(start, start + len));
+      buf = buf.subarray(start + len);
+    }
+  }
+}
+
+async function streamLoop() {
+  while (streaming) {
+    $('overlay').style.display = 'flex';
+    lastFrame = performance.now();
+    try { await readStream(); } catch (e) { /* aborted or dropped: reconnect below */ }
+    if (!streaming) break;
+    reconnects++;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+function startStream() {
+  if (streaming) return;
+  streaming = true; $('streamBtn').textContent = '⏹ หยุดสตรีม';
+  streamLoop();
+}
+function stopStream() {
+  streaming = false; $('streamBtn').textContent = '▶ เริ่มสตรีม';
+  if (abort) abort.abort();
+  $('overlay').style.display = 'none';
+}
+function restartStream() { if (streaming && abort) abort.abort(); }
+
+// watchdog + fps counter, once per second
+let lastCount = 0;
+setInterval(() => {
+  const fps = frames - lastCount; lastCount = frames;
+  if (streaming && performance.now() - lastFrame > 4000 && abort) abort.abort();   // stalled → reconnect
+  const w = img.naturalWidth, h = img.naturalHeight;
+  $('info').textContent = streaming
+    ? `${fps} fps · ${w}×${h} · เชื่อมต่อใหม่ ${reconnects} ครั้ง`
+    : (w ? `ภาพนิ่ง ${w}×${h}` : '');
+}, 1000);
+
+$('streamBtn').onclick = () => streaming ? stopStream() : startStream();
+$('stillBtn').onclick = async () => {
+  stopStream();
+  await new Promise(r => setTimeout(r, 300));           // let the stream connection close
+  try {
+    const r = await fetch('/capture?t=' + Date.now());
+    if (!r.ok) throw new Error();
+    showFrame(new Uint8Array(await r.arrayBuffer()));
+  } catch (e) { toast('ถ่ายภาพไม่สำเร็จ', false); }
+};
+$('saveBtn').onclick = () => {
+  if (!lastBytes) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lastBytes], { type: 'image/jpeg' }));
+  a.download = 'esp32cam-' + new Date().toISOString().replace(/[:.]/g, '-') + '.jpg';
+  a.click();
+};
+$('focusBtn').onclick = async () => {
+  toast('กำลังโฟกัส…');
+  if (await control('af_trigger', 1)) { $('af').checked = false; toast('โฟกัสแล้ว'); }
+};
+
+startStream();
+</script>
+</body>
+</html>
