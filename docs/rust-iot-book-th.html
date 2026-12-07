@@ -453,7 +453,8 @@ http_server:    start_web_server(), start_stream_server()</code></pre></li>
     </marker>
   </defs>
   <rect x="10" y="20" width="130" height="50" rx="8" class="svg-box"/>
-  <text x="75" y="50" text-anchor="middle" class="svg-t">เริ่มกล้อง</text>
+  <text x="75" y="42" text-anchor="middle" class="svg-t">อ่านปุ่ม GIO0</text>
+  <text x="75" y="60" text-anchor="middle" class="svg-s">ค้าง = โหมดตั้งค่า</text>
   <rect x="170" y="20" width="150" height="50" rx="8" class="svg-box"/>
   <text x="245" y="42" text-anchor="middle" class="svg-t">โหลด Wi-Fi</text>
   <text x="245" y="60" text-anchor="middle" class="svg-s">จากแฟลช (NVS)</text>
@@ -462,7 +463,7 @@ http_server:    start_web_server(), start_stream_server()</code></pre></li>
   <text x="435" y="60" text-anchor="middle" class="svg-s">ลองสูงสุด 5 ครั้ง</text>
   <rect x="560" y="20" width="190" height="50" rx="8" class="svg-main"/>
   <text x="655" y="42" text-anchor="middle" class="svg-t">โหมดปกติ</text>
-  <text x="655" y="60" text-anchor="middle" class="svg-s">เว็บ :80, สตรีม :81</text>
+  <text x="655" y="60" text-anchor="middle" class="svg-s">กล้อง, เว็บ :80, สตรีม :81</text>
   <rect x="560" y="110" width="190" height="50" rx="8" class="svg-box"/>
   <text x="655" y="132" text-anchor="middle" class="svg-t">thread ตรวจ Wi-Fi</text>
   <text x="655" y="150" text-anchor="middle" class="svg-s">หลุด → ต่อใหม่</text>
@@ -484,7 +485,8 @@ http_server:    start_web_server(), start_stream_server()</code></pre></li>
   <path d="M520 235 L578 235" class="svg-line" marker-end="url(#ar2)"/>
   <path d="M660 260 C 660 295, 75 295, 75 72" class="svg-line" marker-end="url(#ar2)"/>
 </svg>
-<figcaption>ทุกเส้นทางจบที่ "โหมดปกติ" หรือ "รีบูตแล้วลองใหม่" — ผู้ใช้ไม่ต้องแก้โค้ดเพื่อเปลี่ยน Wi-Fi</figcaption>
+<figcaption>ทุกเส้นทางจบที่ "โหมดปกติ" หรือ "รีบูตแล้วลองใหม่" — ผู้ใช้ไม่ต้องแก้โค้ดเพื่อเปลี่ยน Wi-Fi<br>
+สังเกต: <b>Wi-Fi เริ่มก่อนกล้องเสมอ</b> และกล้องเริ่มเฉพาะในโหมดปกติ (เหตุผลอยู่ในบท 11.3)</figcaption>
 </figure>
 
 <!-- =============================================================== -->
@@ -543,7 +545,20 @@ led.on()?;        <span class="c">// เช่น เปิดไฟเมื่
 <span class="k">const</span> PIN_D: [i32; 8] = [2, 14, 35, 12, 27, 33, 34, 39];  <span class="c">// D0..D7</span>
 <span class="k">const</span> XCLK_HZ: i32 = 8_000_000;   <span class="c">// 20 MHz ใช้ไม่ได้บนบอร์ดนี้!</span>
 
+<span class="c">// เริ่มกล้อง: รีเซ็ตเซนเซอร์ก่อน และลองใหม่สูงสุด 3 ครั้ง</span>
 <span class="k">pub fn</span> init_camera() -&gt; Result&lt;()&gt; {
+    <span class="k">for</span> attempt <span class="k">in</span> 1..=3 {
+        reset_sensor();                  <span class="c">// GPIO5 LOW 200 ms → HIGH + ปลดล็อกบัส I2C</span>
+        <span class="k">match</span> try_init() {
+            Ok(()) =&gt; <span class="k">return</span> Ok(()),
+            Err(e) <span class="k">if</span> attempt &lt; 3 =&gt; { warn!(<span class="p">"{e}"</span>); <span class="k">unsafe</span> { camera::esp_camera_deinit() }; }
+            Err(e) =&gt; <span class="k">return</span> Err(e),
+        }
+    }
+    unreachable!()
+}
+
+<span class="k">fn</span> try_init() -&gt; Result&lt;()&gt; {
     <span class="k">let</span> config = camera::camera_config_t {
         pin_reset: PIN_POWER,
         pin_d0: PIN_D[0], <span class="c">/* ... */</span>
@@ -555,12 +570,24 @@ led.on()?;        <span class="c">// เช่น เปิดไฟเมื่
     };
     <span class="k">let</span> err = <span class="k">unsafe</span> { camera::esp_camera_init(&amp;config) };
     ...
+    <span class="c">// ลดแรงขับขาสัญญาณของกล้องเหลือ 1x (รีจิสเตอร์ 0x302C บิต 7:6)</span>
+    <span class="c">// ค่าเดิมแรงเกินไป → สัญญาณสะท้อนบนสาย → ภาพเสีย ~50% (ดูบท 11.2)</span>
+    <span class="k">unsafe</span> {
+        <span class="k">let</span> sensor = camera::esp_camera_sensor_get();
+        <span class="k">if let</span> Some(set_reg) = sensor.as_ref().and_then(|s| s.set_reg) {
+            set_reg(sensor, 0x302C, 0xC0, 0x00);   <span class="c">// (รีจิสเตอร์, mask, ค่า)</span>
+        }
+    }
+    Ok(())
 }
 
 <span class="k">pub fn</span> restart() -&gt; ! {    <span class="c">// "-&gt; !" = ฟังก์ชันนี้ไม่มีวันคืนค่า</span>
     power_off();            <span class="c">// ปิดกล้องก่อน กันปัญหา GPIO 12</span>
     <span class="k">unsafe</span> { esp_idf_sys::esp_restart() }
 }</code></pre>
+
+<p><b>ทำไมต้อง <code>reset_sensor()</code>?</b> ตอนชิปรีเซ็ตด้วยซอฟต์แวร์หรือ watchdog กล้องไม่ได้ถูกตัดไฟ มันอาจค้างอยู่กลางการส่ง I2C และกดขา SDA ไว้ ทำให้ครั้งต่อไป <code>esp_camera_init</code> ล้มเหลวด้วย <code>0x106</code> วิธีแก้มาตรฐานคือ <b>I2C bus recovery</b>: ส่งสัญญาณนาฬิกา SCL 9 ครั้งให้กล้องส่งบิตที่ค้างจนจบ แล้วส่ง STOP</p>
+<p><b><code>sensor.as_ref().and_then(|s| s.set_reg)</code></b> — <code>sensor</code> เป็น pointer ภาษา C ที่อาจเป็น null, <code>as_ref()</code> แปลงเป็น <code>Option&lt;&amp;T&gt;</code> (null → <code>None</code>) และ <code>set_reg</code> เองก็เป็น <code>Option</code> ของฟังก์ชัน ต่อกันด้วย <code>and_then</code> จึงปลอดภัยทั้งสองชั้น</p>
 
 <h3>9.2 <code>wifi_store.rs</code> — จำรหัส Wi-Fi ในแฟลช</h3>
 <p><b>หน้าที่:</b> อ่าน/เขียน SSID และรหัสผ่านใน NVS (Non-Volatile Storage — พื้นที่แฟลชที่ไม่หายเมื่อปิดไฟ) เก็บเป็นคู่ key-value</p>
@@ -592,6 +619,7 @@ led.on()?;        <span class="c">// เช่น เปิดไฟเมื่
     bail!(<span class="p">"ต่อไม่สำเร็จ"</span>)
 }</code></pre>
 <p><code>spawn_reconnect_monitor()</code> สร้าง thread ที่ตรวจทุก 5 วินาที ถ้าหลุดก็ต่อใหม่ และถ้าล้มเหลวซ้ำจะรอนานขึ้นเรื่อยๆ (5 → 10 → 20 → … สูงสุด 60 วินาที) เรียกว่า <b>exponential backoff</b> — ไม่ถล่มเราเตอร์ด้วยการขอต่อถี่ๆ</p>
+<p>หลังต่อสำเร็จจะปิดโหมดประหยัดพลังงานของ Wi-Fi: <code>esp_wifi_set_ps(wifi_ps_type_t_WIFI_PS_NONE)</code> — ค่าเริ่มต้นให้วิทยุ "หลับ" เป็นช่วงๆ ซึ่งทำให้สตรีมวิดีโอกระตุกและตอบช้า (แลกกับกินไฟมากขึ้น ~100 mA)</p>
 
 <h3>9.4 <code>captive_portal.rs</code> — หน้าตั้งค่า Wi-Fi</h3>
 <p><b>Captive portal ทำงานอย่างไร?</b> (หลักการเดียวกับ Wi-Fi โรงแรม)</p>
@@ -613,6 +641,16 @@ server.fn_handler(<span class="p">"/*"</span>, Method::Get, <span class="k">move
     req.into_response(302, Some(<span class="p">"Found"</span>), &amp;[(<span class="p">"Location"</span>, target.as_str())])?;
     Ok::&lt;(), anyhow::Error&gt;(())
 })?;</code></pre>
+<div class="box warn"><b>กับดัก: หน้าตั้งค่าไม่เด้งขึ้นมา</b>
+DHCP ของ hotspot ใน ESP-IDF แจก DNS เป็น <code>8.8.8.8</code> โดยค่าเริ่มต้น มือถือจึงไม่เคยถาม DNS ของเราเลย และหน้าตั้งค่าไม่เด้ง ต้องสร้าง netif ของ hotspot ใหม่ให้แจก <b>IP ของตัวเองเป็น DNS</b> แล้วสลับเข้าไปแทน:
+<pre><code><span class="k">let</span> ap_netif = EspNetif::new_with_conf(&amp;NetifConfiguration {
+    key: <span class="p">"WIFI_AP_PORTAL"</span>.try_into().unwrap(),   <span class="c">// ชื่อต้องไม่ซ้ำตัวเดิม ไม่งั้น ESP_ERR_INVALID_ARG</span>
+    ip_configuration: Some(ipv4::Configuration::Router(ipv4::RouterConfiguration {
+        dns: Some(AP_IP), secondary_dns: None, ..Default::default()
+    })),
+    ..NetifConfiguration::wifi_default_router()
+})?;
+w.wifi_mut().swap_netif_ap(ap_netif)?;</code></pre></div>
 <p><code>register_settings()</code> ถูกออกแบบให้ใช้ได้ <b>ทั้ง 2 โหมด</b>: ในโหมดตั้งค่า และในโหมดปกติ (หน้า <code>/wifi</code> บนเว็บหลัก) — เขียนครั้งเดียว ใช้สองที่</p>
 
 <h3>9.5 <code>http_server.rs</code> — เว็บและสตรีม</h3>
@@ -623,6 +661,12 @@ EspHttpServer::new(&amp;HttpConfig { stack_size: 10240, max_open_sockets: 3, ..D
 <span class="c">// พอร์ต 81: สตรีม — ctrl_port ต้องไม่ซ้ำกับเซิร์ฟเวอร์แรก</span>
 EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default::default() })?;</code></pre>
 <p>หน้าเว็บหลักใช้ JavaScript ชี้รูปไปที่พอร์ต 81: <code>'http://' + location.hostname + ':81/stream'</code></p>
+<p><b>เครื่องมือวัดในตัว</b> (ใช้ตามหาปัญหาในบท 11.2):</p>
+<ul>
+  <li>ลูปสตรีมพิมพ์สถิติทุก 5 วินาที: <code>สตรีม: 8.1 fps, เฉลี่ย 27 KB/เฟรม, อ่านเฟรมพลาด 0 ครั้ง</code> — รู้ทันทีว่าช้าเพราะกล้องหรือเพราะเครือข่าย</li>
+  <li>หน้า <code>/tune</code> ปรับค่าสดๆ โดยไม่ต้องอัปโหลดใหม่:
+    <code>/tune?drive=0</code> (แรงขับขากล้อง 0–3), <code>/tune?quality=10</code> (คุณภาพ JPEG), <code>/tune?tx=60</code> (กำลังส่ง Wi-Fi หน่วย 0.25 dBm) — ค่าจะหายเมื่อรีบูต พอเจอค่าที่ดีแล้วค่อยใส่ลงโค้ด</li>
+</ul>
 
 <!-- =============================================================== -->
 <h2 id="main"><span class="num">10</span>เชื่อมทุกโมดูลใน main.rs</h2>
@@ -647,16 +691,13 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
     <span class="c">// 3) กดปุ่ม GIO0 ค้างตอนบูต = บังคับเข้าโหมดตั้งค่า</span>
     <span class="k">let</span> force_setup = PinDriver::input(peripherals.pins.gpio0, Pull::Up)?.is_low();
 
-    <span class="c">// 4) กล้องเสียก็ยังให้ตั้งค่า Wi-Fi ได้ → ไม่ใช้ ? ที่นี่</span>
-    <span class="k">let</span> camera_ok = camera::init_camera().is_ok();
-
-    <span class="c">// 5) สร้างของที่ต้องแชร์ แล้ว clone ส่งให้โมดูลต่างๆ</span>
+    <span class="c">// 4) สร้างของที่ต้องแชร์ แล้ว clone ส่งให้โมดูลต่างๆ</span>
     <span class="k">let</span> store = WifiStore::new(nvs.clone())?;
     store.seed_defaults(DEFAULT_WIFI_SSID, DEFAULT_WIFI_PASS)?;
     <span class="k">let</span> wifi: SharedWifi = Arc::new(Mutex::new(BlockingWifi::wrap(
         EspWifi::new(peripherals.modem, sys_loop.clone(), Some(nvs))?, sys_loop)?));
 
-    <span class="c">// 6) ตัดสินใจ: ต่อ Wi-Fi หรือเข้าโหมดตั้งค่า</span>
+    <span class="c">// 5) ตัดสินใจ: ต่อ Wi-Fi หรือเข้าโหมดตั้งค่า</span>
     <span class="k">let</span> saved = store.load()?;
     <span class="k">let</span> connected = <span class="k">match</span> (&amp;saved, force_setup) {
         (Some(c), <span class="k">false</span>) =&gt; wifi::connect_with_retry(&amp;wifi, c, 5).is_ok(),
@@ -666,8 +707,9 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
         captive_portal::run(wifi, store, timeout)?;   <span class="c">// ไม่กลับมา (รีบูตเมื่อเสร็จ)</span>
     }
 
-    <span class="c">// 7) โหมดปกติ</span>
+    <span class="c">// 6) โหมดปกติ — กล้องเริ่ม "หลัง" Wi-Fi เสมอ (บท 11.3)</span>
     wifi::spawn_reconnect_monitor(wifi.clone())?;
+    <span class="k">let</span> camera_ok = camera::init_camera().is_ok();   <span class="c">// กล้องเสีย เว็บตั้งค่ายังใช้ได้ → ไม่ใช้ ?</span>
     <span class="k">let</span> _web = http_server::start_web_server(wifi.clone(), store)?;
     <span class="k">let</span> _stream = camera_ok.then(|| http_server::start_stream_server());
 
@@ -679,6 +721,7 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
 
 <!-- =============================================================== -->
 <h2 id="debug"><span class="num">11</span>เทคนิคหาปัญหาฮาร์ดแวร์</h2>
+<h3>11.1 หาผังขากล้องด้วยโปรแกรมวัด</h3>
 <p>ตอนเริ่มโปรเจกต์ กล้องไม่ทำงาน (error <code>0x106</code>) เพราะผังขาในเอกสารผิด เราแก้ด้วยการเขียน <b>โปรแกรมวัด</b> แยกไว้ใน <code>src/bin/</code> — แต่ละไฟล์ในโฟลเดอร์นี้เป็นโปรแกรมอิสระ มี <code>fn main()</code> ของตัวเอง และไม่กระทบโปรแกรมหลัก</p>
 <table>
   <tr><th>โปรแกรม</th><th>วิธีวัด</th><th>ผลที่ได้</th></tr>
@@ -695,6 +738,37 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
 <b>3.</b> ใช้ log เยอะๆ — <code>info!()</code> บอกว่าโปรแกรมไปถึงไหน, ค่าตัวแปรเป็นเท่าไร<br>
 <b>4.</b> เมื่อ 2 วิธีที่ต่างกันให้คำตอบเดียวกัน ความมั่นใจสูงขึ้นมาก</div>
 
+<h3>11.2 กรณีศึกษา: ภาพ "มืดๆ สว่างๆ" สลับกัน</h3>
+<p><b>อาการ:</b> สตรีมได้ แต่รีเฟรชแล้วบางทีภาพปกติ บางทีมืดหรือเป็นแถบเพี้ยน log บอก <code>อ่านเฟรมพลาด 0 ครั้ง</code> — กล้องส่งเฟรมครบ แต่ <b>ข้อมูลข้างในเสีย</b></p>
+<p><b>วิธีวัด:</b> ดึงสตรีม 6 วินาทีมาเก็บเป็นไฟล์ แล้วใช้สคริปต์ Python แยกเป็นภาพ JPEG นับว่ากี่ภาพเปิดไม่ได้ หรือมี marker <code>0xFF xx</code> ผิดรูปแบบ (ลายเซ็นของบิตที่พลิก)</p>
+<pre><code><span class="p">PS&gt;</span> curl.exe -s --max-time 6 http://192.168.1.49:81/stream -o s.bin
+<span class="p">PS&gt;</span> python tools/split_mjpeg.py s.bin out
+878 KB, 27 frames, corrupt 0 (0%)</code></pre>
+<p><b>ตั้งสมมติฐานแล้วทดสอบทีละข้อ</b> ด้วยหน้า <code>/tune</code> (เปลี่ยนค่า → วัด → เทียบ):</p>
+<table>
+  <tr><th>สมมติฐาน</th><th>ทดลอง</th><th>ภาพเสีย</th><th>สรุป</th></tr>
+  <tr><td>คลื่น Wi-Fi รบกวนสายกล้อง</td><td>ลดกำลังส่ง 19.5 → 7 dBm</td><td>50–60% ทุกระดับ</td><td>❌ ไม่ใช่</td></tr>
+  <tr><td>ขากล้องขับสัญญาณแรงเกิน<br>(ขอบสัญญาณคม → สะท้อน/ringing)</td><td>แรงขับ 4x / 3x / 2x / <b>1x</b></td><td>48–58% / 33–43% / 4–12% / <b>0%</b></td><td>✅ ใช่!</td></tr>
+</table>
+<p><b>แก้:</b> ตั้งรีจิสเตอร์ <code>0x302C</code> ของ OV5640 เป็นแรงขับ 1x หลังเริ่มกล้อง (บท 9.1) — ผลลัพธ์ 0 ภาพเสียจาก 274 ภาพ</p>
+<div class="box key"><b>บทเรียน</b>
+"แรงกว่า" ไม่ได้แปลว่า "ดีกว่า" เสมอ บนสายสั้นๆ ที่ไม่ได้ออกแบบ impedance สัญญาณที่ขอบคมเกินไปจะสะท้อนไปมาจนอ่านบิตผิด — และการวัดเป็นตัวเลข (% ภาพเสีย) ทำให้ตัดสมมติฐานผิดทิ้งได้ภายในไม่กี่นาที แทนการเดา</div>
+
+<h3>11.3 กรณีศึกษา: บูตแล้วค้าง/รีเซ็ตเอง (watchdog)</h3>
+<p><b>อาการ:</b> เปิดกล้องก่อนแล้วค่อยเริ่ม Wi-Fi → บางครั้ง <code>TG1WDT_SYS_RESET</code> (watchdog รีเซ็ต) และหลังรีเซ็ตกล้องเริ่มไม่ได้ <code>0x106</code></p>
+<p><b>สาเหตุ:</b> ตอนวิทยุ Wi-Fi เริ่มทำงานจะกินกระแสกระชากสูง ทำให้ไฟเลี้ยงกล้องตกชั่วขณะ ข้อมูลภาพที่กำลังรับอยู่เสีย และไดรเวอร์กล้องค้างจน watchdog ตัด หลังรีเซ็ต กล้องไม่ได้ถูกตัดไฟ จึงค้างอยู่กลางคำสั่ง I2C</p>
+<p><b>แก้ 2 ชั้น:</b> (1) เริ่ม Wi-Fi ให้เสร็จก่อน แล้วค่อยเริ่มกล้อง (2) <code>reset_sensor()</code> + ลองใหม่ 3 ครั้ง ในกรณีที่กล้องค้างมาจากรอบก่อน</p>
+
+<h3>11.4 คุณภาพวิดีโอ: ปรับอะไรได้บ้าง</h3>
+<p>ตอนนี้ได้ SVGA 800×600, ประมาณ 8 fps, ~27 KB/เฟรม ข้อจำกัดหลักคือ XCLK 8 MHz (บอร์ดนี้รับ 20 MHz ไม่ได้)</p>
+<table>
+  <tr><th>ต้องการ</th><th>ปรับ</th><th>แลกกับ</th></tr>
+  <tr><td>ลื่นขึ้น (fps มากขึ้น)</td><td><code>FRAMESIZE_VGA</code> 640×480 หรือลองเพิ่ม XCLK ทีละนิด (เช่น 10 MHz) แล้ววัด % ภาพเสีย</td><td>ภาพเล็กลง / เสี่ยงภาพเสีย</td></tr>
+  <tr><td>ภาพคมขึ้น</td><td><code>jpeg_quality</code> 12 → 10 (ตัวเลขน้อย = คุณภาพสูง)</td><td>เฟรมใหญ่ขึ้น fps ลด</td></tr>
+  <tr><td>ภาพละเอียดขึ้น</td><td><code>FRAMESIZE_HD</code> 1280×720</td><td>fps ลดมาก</td></tr>
+  <tr><td>ฉากย้อนแสง (ฟ้าสว่าง ในร่มมืด)</td><td>ผ่าน <code>sensor</code>: <code>set_aec2</code>, <code>set_ae_level</code>, <code>set_whitebal</code></td><td>ต้องทดลองตามสถานที่</td></tr>
+</table>
+
 <!-- =============================================================== -->
 <h2 id="exercise"><span class="num">12</span>แบบฝึกหัด</h2>
 <p>เรียงจากง่ายไปยาก ทำทีละข้อ อัปโหลดทดสอบทุกข้อ</p>
@@ -705,6 +779,7 @@ EspHttpServer::new(&amp;HttpConfig { http_port: 81, ctrl_port: 32769, ..Default:
   <li><b>เพิ่มหน้า <code>/capture</code></b> — ถ่ายภาพ 1 ภาพ ตอบกลับเป็น <code>image/jpeg</code> (ดูโค้ดสตรีมเป็นตัวอย่าง แต่ส่งเฟรมเดียว)</li>
   <li><b>สร้างโมดูล <code>led.rs</code></b> ตามบท 8.2 ให้ LED ติดเมื่อต่อ Wi-Fi ได้ และกระพริบในโหมดตั้งค่า</li>
   <li><b>ตั้งรหัสผ่านให้ hotspot</b> — เปลี่ยน <code>AuthMethod::None</code> เป็น <code>WPA2Personal</code> และใส่ <code>password</code> (8 ตัวขึ้นไป)</li>
+  <li><b>ทดลองแบบนักวิทยาศาสตร์</b> — ใช้ <code>/tune?drive=3</code> แล้ววัด % ภาพเสียด้วยสคริปต์ในบท 11.2 เทียบกับ <code>drive=0</code></li>
   <li><b>ท้าทาย:</b> เพิ่มการตั้งค่าคุณภาพ JPEG จากหน้าเว็บ และบันทึกลง NVS (สร้างโมดูล <code>settings_store.rs</code> เลียนแบบ <code>wifi_store.rs</code>)</li>
 </ol>
 
@@ -735,6 +810,7 @@ espup install</code></pre>
 <table>
   <tr><th>ต้องการ</th><th>ทำอย่างไร</th></tr>
   <tr><td>ดูภาพกล้อง</td><td>เปิด <code>http://&lt;IP&gt;/</code> (IP ดูจาก log ตอนบูต)</td></tr>
+  <tr><td>ปรับกล้อง/Wi-Fi สดๆ</td><td><code>http://&lt;IP&gt;/tune?drive=0&amp;quality=12</code> (หายเมื่อรีบูต)</td></tr>
   <tr><td>เปลี่ยน Wi-Fi (ตอนต่ออยู่)</td><td>เปิด <code>http://&lt;IP&gt;/wifi</code></td></tr>
   <tr><td>เข้าโหมดตั้งค่าเอง</td><td>กดปุ่ม <b>GIO0</b> ค้าง แล้วกด <b>REST</b> → ต่อ Wi-Fi <code>ESP32-CAM-Setup</code></td></tr>
   <tr><td>อัปโหลดไม่ได้ (flash error)</td><td><b>ถอด USB → กดปุ่ม GIO0 ค้างไว้ → เสียบ USB → ปล่อย GIO0</b> (ชิปจะรออยู่ในโหมดอัปโหลด กล้องยังไม่เริ่ม) แล้วอัปโหลดด้วย <code>espflash flash --before no-reset ...</code></td></tr>
