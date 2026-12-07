@@ -1,0 +1,8 @@
+[package]
+name = "rust-practice"
+version = "0.1.0"
+edition = "2021"
+description = "Rust syntax practice that runs on the PC (no board needed). Each example mirrors code in ../learn00."
+
+[dependencies]
+anyhow = "1"

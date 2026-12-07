@@ -61,6 +61,10 @@
   .box { border-radius: 8px; padding: 12px 16px; margin: 16px 0; border-left: 4px solid; }
   .box.tip { background: var(--info-soft); border-color: var(--info); }
   .box.warn { background: var(--warn-soft); border-color: var(--warn); }
+  details.try { border:1px dashed var(--line); border-radius:8px; padding:6px 12px; margin:10px 0 18px; }
+  details.try summary { cursor:pointer; font-weight:600; }
+  details.try div { padding:6px 0 2px; }
+  ol.appendix { list-style:none; padding-left:0; margin-top:6px; }
   .box.key { background: var(--accent-soft); border-color: var(--accent); }
   .box b:first-child { display: block; margin-bottom: 2px; }
   table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 15.5px; }
@@ -114,6 +118,7 @@
     <li><a href="#exercise">แบบฝึกหัด</a></li>
     <li><a href="#cheat">สรุปคำสั่ง (Cheat sheet)</a></li>
   </ol>
+  <ol class="appendix"><li><a href="#rust-syntax">ภาคผนวก ก: ไวยากรณ์ Rust ทีละเรื่อง</a></li></ol>
 </nav>
 
 <main>
@@ -312,6 +317,7 @@ CONFIG_OV5640_SUPPORT=y                 <span class="c"># เปิดไดร�
 <!-- =============================================================== -->
 <h2 id="rust-basics"><span class="num">6</span>Rust ที่ต้องรู้สำหรับ IoT</h2>
 <p>ไม่ต้องรู้ Rust ทั้งหมด แค่ 7 เรื่องนี้ก็อ่านโค้ดโปรเจกต์นี้ได้แล้ว</p>
+<div class="box tip"><b>อยากเข้าใจลึกขึ้น?</b>บทนี้เป็นฉบับย่อ <a href="#rust-syntax">ภาคผนวก ก</a> อธิบายไวยากรณ์ทั้งหมด 16 เรื่อง พร้อมตัวอย่างที่รันบน PC ได้ทันทีในโฟลเดอร์ <code>rust-practice/</code></div>
 
 <h3>6.1 <code>Result</code> และเครื่องหมาย <code>?</code> — จัดการ error</h3>
 <p>ฟังก์ชันที่อาจล้มเหลวจะคืนค่า <code>Result</code> ซึ่งเป็น <code>Ok(ค่า)</code> หรือ <code>Err(ความผิดพลาด)</code> เครื่องหมาย <code>?</code> แปลว่า "ถ้า error ให้ส่ง error ออกจากฟังก์ชันนี้ทันที"</p>
@@ -876,6 +882,541 @@ espup install</code></pre>
   <tr><td>เข้าโหมดตั้งค่าเอง</td><td>กดปุ่ม <b>GIO0</b> ค้าง แล้วกด <b>REST</b> → ต่อ Wi-Fi <code>ESP32-CAM-Setup</code></td></tr>
   <tr><td>อัปโหลดไม่ได้ (flash error)</td><td><b>ถอด USB → กดปุ่ม GIO0 ค้างไว้ → เสียบ USB → ปล่อย GIO0</b> (ชิปจะรออยู่ในโหมดอัปโหลด กล้องยังไม่เริ่ม) แล้วอัปโหลดด้วย <code>espflash flash --before no-reset ...</code></td></tr>
 </table>
+
+<!-- =============================================================== -->
+<h2 id="rust-syntax"><span class="num">ก</span>ภาคผนวก: ไวยากรณ์ Rust ทีละเรื่อง</h2>
+<p>บทที่ 6 สรุปสั้นๆ พอให้อ่านโค้ดได้ ภาคผนวกนี้อธิบาย <b>ทุกไวยากรณ์ที่ใช้ในโปรเจกต์</b> ละเอียดขึ้น ทุกหัวข้อมีตัวอย่างที่ <b>รันบนคอมพิวเตอร์ได้ทันที ไม่ต้องใช้บอร์ด</b> อยู่ในโฟลเดอร์ <code>rust-practice/</code> และแต่ละตัวอย่างจำลองโค้ดจริงใน <code>learn00</code></p>
+<div class="box tip"><b>วิธีเรียนที่แนะนำ</b>
+<b>1.</b> อ่านคำอธิบาย → <b>2.</b> รันตัวอย่าง <code>cargo run --example …</code> → <b>3.</b> แก้โค้ดตัวอย่างเล่น ดู error ที่คอมไพเลอร์บอก → <b>4.</b> ทำ "ลองทำ" → <b>5.</b> เปิดไฟล์จริงใน <code>learn00/src/</code> หาจุดที่ใช้ไวยากรณ์เดียวกัน<br>
+รันบน PC ใช้เวลาไม่กี่วินาที เร็วกว่าอัปโหลดลงบอร์ดหลายเท่า — ฝึก Rust บน PC, ฝึก IoT บนบอร์ด</div>
+<pre><code><span class="p">PS&gt;</span> cd C:\GitHub\Rust\Rust_IoT\esp32\ESP32-D0WDQ6-V3\rust-practice
+<span class="p">PS&gt;</span> cargo run --example a01_variables</code></pre>
+<p>โฟลเดอร์นี้มี <code>rust-toolchain.toml</code> ที่เลือก toolchain <code>stable</code> (สำหรับ PC) ให้อัตโนมัติ ส่วน <code>learn00</code> ใช้ toolchain <code>esp</code> (สำหรับชิป Xtensa)</p>
+
+<h3>ก.1 ตัวแปรและชนิดข้อมูล</h3>
+<p><code>let</code> สร้างตัวแปรที่ <b>แก้ไม่ได้</b> โดยปริยาย ต้องเติม <code>mut</code> ถ้าจะแก้ — Rust บังคับให้เราตั้งใจ ช่วยกันบั๊กที่ค่าถูกเปลี่ยนโดยไม่รู้ตัว</p>
+<pre><code><span class="k">let</span> ssid = <span class="p">"MyHome"</span>;
+<span class="c">// ssid = "Other";            // ❌ error: cannot assign twice to immutable variable</span>
+
+<span class="c">// mut = แก้ได้</span>
+<span class="k">let</span> <span class="k">mut</span> attempt = 1;
+attempt += 1;</code></pre>
+<table>
+<tr><th>ชนิด</th><th>ช่วงค่า</th><th>ใช้ในโปรเจกต์</th></tr>
+<tr><td><code>i32</code></td><td>±2.1 พันล้าน</td><td>หมายเลขขา GPIO, รหัส error ของ C (<code>esp_err_t</code>)</td></tr>
+<tr><td><code>u8</code></td><td>0..255</td><td>ไบต์ข้อมูลภาพ, ค่ารีจิสเตอร์</td></tr>
+<tr><td><code>u16</code></td><td>0..65535</td><td>พอร์ต (80, 81), ที่อยู่รีจิสเตอร์ (0x302C)</td></tr>
+<tr><td><code>usize</code></td><td>ขนาดของหน่วยความจำ</td><td>ความยาว, ดัชนี array (<code>fb.len</code>)</td></tr>
+<tr><td><code>f32</code></td><td>ทศนิยม</td><td>fps, อุณหภูมิ</td></tr>
+<tr><td><code>bool</code></td><td>true/false</td><td><code>camera_ok</code>, <code>force_setup</code></td></tr>
+</table>
+<p><b>แปลงชนิดด้วย <code>as</code></b> — Rust ไม่แปลงให้เองเลย (แม้ u8 → u32) เพื่อกันข้อมูลหายแบบไม่รู้ตัว:</p>
+<pre><code><span class="k">let</span> tx_quarter_dbm: i8 = 78;
+<span class="k">let</span> dbm = tx_quarter_dbm <span class="k">as</span> f32 / 4.0;
+println!(<span class="p">"tx {tx_quarter_dbm} = {dbm:.1} dBm, XCLK = {} MHz"</span>, XCLK_HZ / 1_000_000);</code></pre>
+<p><b>Shadowing</b>: ใช้ <code>let</code> ชื่อเดิมซ้ำ = สร้างตัวแปรใหม่ทับ เปลี่ยนชนิดได้ — นิยมใช้ตอนแปลงข้อความเป็นตัวเลข:</p>
+<pre><code><span class="k">let</span> val = <span class="p">"3"</span>; <span class="c">//               &amp;str จาก URL</span>
+<span class="k">let</span> val: i32 = val.parse().unwrap(); <span class="c">// ตอนนี้เป็น i32</span></code></pre>
+<p><b>งานบิต</b> (สำคัญมากใน IoT — รีจิสเตอร์ฮาร์ดแวร์เก็บหลายค่าในไบต์เดียว) ตัวอย่างจริง: ตั้งแรงขับขากล้องที่บิต 7:6 ของ 0x302C โดยไม่แตะบิตอื่น:</p>
+<pre><code><span class="k">let</span> drive = 2; <span class="c">//               0..3 = 1x..4x</span>
+<span class="k">let</span> mask: u8 = 0xC0; <span class="c">//         1100_0000</span>
+<span class="k">let</span> bits = ((drive &amp; 3) &lt;&lt; 6) <span class="k">as</span> u8;
+<span class="k">let</span> old_reg: u8 = 0b0000_0010; <span class="c">// สมมติค่าเดิม (บิตอื่นต้องคงไว้)</span>
+<span class="k">let</span> new_reg = (old_reg &amp; !mask) | bits;
+println!(<span class="p">"reg 0x302C: {old_reg:08b} -&gt; {new_reg:08b}"</span>);</code></pre>
+<p><code>&amp;</code> AND, <code>|</code> OR, <code>!</code> NOT (กลับบิต), <code>&lt;&lt;</code> เลื่อนซ้าย, <code>{:08b}</code> พิมพ์เป็นเลขฐานสอง 8 หลัก</p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a01_variables</code></p>
+<details class="try"><summary>✍️ ลองทำ: ตั้ง drive = 3 แล้วคำนวณในหัวก่อนรันว่าได้บิตอะไร</summary><div><code>3 &lt;&lt; 6 = 1100_0000</code> → ค่าใหม่ <code>11000010</code> (บิต 1 เดิมยังอยู่)</div></details>
+<h3>ก.2 ข้อความ: <code>&amp;str</code> กับ <code>String</code></h3>
+<p>Rust มีข้อความ 2 แบบ เป็นเรื่องที่มือใหม่สับสนที่สุด:</p>
+<table>
+<tr><th></th><th><code>&amp;str</code></th><th><code>String</code></th></tr>
+<tr><td>คืออะไร</td><td>"ยืมดู" ข้อความที่อยู่ที่อื่น</td><td>เป็นเจ้าของข้อความ (จองบน heap)</td></tr>
+<tr><td>แก้ได้ไหม</td><td>ไม่ได้</td><td>ได้ (<code>push_str</code>, <code>+=</code>)</td></tr>
+<tr><td>ใช้เมื่อ</td><td>พารามิเตอร์ของฟังก์ชัน, ข้อความคงที่</td><td>สร้างข้อความใหม่, เก็บไว้ใน struct</td></tr>
+<tr><td>ในโปรเจกต์</td><td><code>AP_SSID</code>, <code>INDEX_HTML</code>, <code>var: &amp;str</code></td><td><code>format!(...)</code>, <code>WifiCredentials.ssid</code></td></tr>
+</table>
+<pre><code><span class="k">let</span> uri: &amp;str = <span class="p">"/control?var=quality&amp;val=10"</span>;
+
+<span class="c">// String = เป็นเจ้าของข้อความ แก้/ต่อได้ (จองบน heap)</span>
+<span class="k">let</span> <span class="k">mut</span> report = String::new();
+report.push_str(<span class="p">"tx=78"</span>);
+report += <span class="p">"; drive=0"</span>;
+println!(<span class="p">"{report}"</span>);
+
+<span class="c">// แปลงไปมา</span>
+<span class="k">let</span> owned: String = uri.to_owned(); <span class="c">//   &amp;str -&gt; String (สำเนา)</span>
+<span class="k">let</span> borrowed: &amp;str = &amp;owned; <span class="c">//          String -&gt; &amp;str (ยืม ไม่สำเนา)</span>
+println!(<span class="p">"{borrowed} ({} bytes)"</span>, borrowed.len());</code></pre>
+<p><b>ตัดข้อความไม่ต้องคัดลอก</b> — <code>split_once</code>, <code>split</code> คืน <code>&amp;str</code> ที่ชี้เข้าไปในข้อความเดิม (โค้ดอ่าน query ของ <code>/control</code> ใช้วิธีนี้):</p>
+<pre><code><span class="k">let</span> query = uri.split_once('?').map(|(_, q)| q).unwrap_or(<span class="p">""</span>);
+println!(<span class="p">"query = {query}"</span>);
+<span class="k">for</span> kv <span class="k">in</span> query.split('&amp;') {
+    <span class="k">if</span> <span class="k">let</span> <span class="k">Some</span>((key, value)) = kv.split_once('=') {
+        println!(<span class="p">"  {key} -&gt; {value}"</span>);
+    }
+}</code></pre>
+<div class="box warn"><b>ภาษาไทยกับ <code>len()</code></b><code>"กล้อง".len()</code> = 15 (ไบต์ UTF-8) ไม่ใช่ 5 — นับตัวอักษรใช้ <code>.chars().count()</code> สำคัญตอนตรวจความยาว SSID (ESP32 จำกัด 32 <b>ไบต์</b>)</div>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a02_strings</code></p>
+<details class="try"><summary>✍️ ลองทำ: เขียนโค้ดดึงค่า var จาก uri ด้วย split และ split_once</summary><div>ดูโค้ดใน a02 ส่วน <code>for kv in query.split('&amp;')</code> แล้วเพิ่ม <code>if key == "var" { ... }</code></div></details>
+<h3>ก.3 Array, Slice, Vec</h3>
+<ul>
+<li><b>array</b> <code>[i32; 8]</code> — ขนาดตายตัว รู้ตอนคอมไพล์ (ผังขา <code>PIN_D</code>)</li>
+<li><b>Vec</b> <code>Vec&lt;u8&gt;</code> — โตได้ อยู่บน heap (<code>vec![...]</code>, <code>push</code>)</li>
+<li><b>slice</b> <code>&amp;[u8]</code> — "มุมมอง" ไปยังส่วนหนึ่งของ array หรือ Vec ไม่คัดลอก — <b>พารามิเตอร์ควรรับ slice</b> จะได้ใช้ได้กับทุกแบบ</li>
+</ul>
+<pre><code><span class="c">/// slice (&amp;[u8]) = "มุมมอง" ไปยังส่วนหนึ่งของ array/Vec โดยไม่คัดลอก</span>
+<span class="c">/// ฟังก์ชันจริงใน http_server.rs ใช้ &amp;[u8] เพราะรับได้ทั้ง array, Vec และบัฟเฟอร์จากกล้อง</span>
+<span class="k">fn</span> starts_like_jpeg(b: &amp;[u8]) -&gt; bool {
+    b.len() &gt;= 2 &amp;&amp; b[0] == 0xFF &amp;&amp; b[1] == 0xD8
+}
+
+<span class="k">fn</span> ends_like_jpeg(b: &amp;[u8]) -&gt; bool {
+    b.ends_with(&amp;[0xFF, 0xD9])
+}</code></pre>
+<pre><code><span class="c">// ตัด slice ด้วยช่วง</span>
+<span class="k">let</span> header = &amp;frame[..4]; <span class="c">//  ตั้งแต่ต้นถึงก่อน 4</span>
+<span class="k">let</span> body = &amp;frame[4..]; <span class="c">//    ตั้งแต่ 4 ถึงท้าย</span>
+println!(<span class="p">"header {header:02X?} body {body:02X?}"</span>);</code></pre>
+<p>ในโปรเจกต์ บัฟเฟอร์ภาพมาจากไดรเวอร์ C เป็น pointer + ความยาว เราแปลงเป็น slice ด้วย <code>std::slice::from_raw_parts((*fb).buf, (*fb).len)</code> แล้วส่งให้ <code>jpeg_ok(&amp;[u8])</code></p>
+<div class="box warn"><b>Index เกินขนาด = panic</b><code>PIN_D[8]</code> ทำให้โปรแกรมพัง บน ESP32 คือรีบูต ถ้าไม่แน่ใจใช้ <code>.get(8)</code> ซึ่งคืน <code>Option</code> (<code>None</code> ถ้าเกิน)</div>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a03_arrays_slices</code></p>
+<h3>ก.4 ฟังก์ชันและการควบคุมลำดับ</h3>
+<p>กฎสำคัญของ Rust: <b>เกือบทุกอย่างเป็น expression (ให้ค่าได้)</b> บรรทัดสุดท้ายของฟังก์ชันหรือ block ที่ <b>ไม่มี <code>;</code></b> คือค่าที่คืน</p>
+<pre><code><span class="c">/// ฟังก์ชัน: ระบุชนิดพารามิเตอร์และค่าที่คืนเสมอ</span>
+<span class="c">/// บรรทัดสุดท้ายที่ "ไม่มี ;" คือค่าที่คืน</span>
+<span class="k">fn</span> avg_kb(bytes: usize, frames: u32) -&gt; usize {
+    <span class="k">if</span> frames == 0 {
+        <span class="k">return</span> 0; <span class="c">// คืนก่อนกำหนดด้วย return</span>
+    }
+    bytes / frames <span class="k">as</span> usize / 1024 <span class="c">// ไม่มี ; = ค่าที่คืน</span>
+}</code></pre>
+<pre><code><span class="c">// if เป็น expression: ได้ค่าออกมา</span>
+<span class="k">let</span> rssi = -46;
+<span class="k">let</span> quality = <span class="k">if</span> rssi &gt; -55 { <span class="p">"ดีมาก"</span> } <span class="k">else</span> <span class="k">if</span> rssi &gt; -70 { <span class="p">"พอใช้"</span> } <span class="k">else</span> { <span class="p">"อ่อน"</span> };
+println!(<span class="p">"RSSI {rssi} dBm = {quality}"</span>);</code></pre>
+<p><b><code>loop</code> + <code>break ค่า</code></b> — วนหาจนเจอแล้วคืนค่าออกมาเลย (โค้ดหาจุดเริ่มข้อมูลภาพใน <code>jpeg_ok</code> เขียนแบบนี้):</p>
+<pre><code><span class="k">let</span> <span class="k">mut</span> i = 2;
+<span class="k">let</span> start = <span class="k">loop</span> {
+    <span class="k">if</span> i + 4 &gt; data.len() {
+        <span class="k">break</span> <span class="k">None</span>;
+    }
+    <span class="k">let</span> len = u16::from_be_bytes([data[i + 2], data[i + 3]]) <span class="k">as</span> usize;
+    <span class="k">if</span> data[i + 1] == 0xDA {
+        <span class="k">break</span> <span class="k">Some</span>(i + 2 + len); <span class="c">// loop คืนค่านี้ไปที่ start</span>
+    }
+    i += 2 + len;
+};</code></pre>
+<p><b><code>for</code> กับช่วง</b>: <code>1..=5</code> = 1,2,3,4,5 ส่วน <code>1..5</code> = 1,2,3,4 (ไม่รวมตัวท้าย)</p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a04_control_flow</code></p>
+<details class="try"><summary>✍️ ลองทำ: เปลี่ยน backoff ให้คูณ 3 และสูงสุด 90 วินาที</summary><div><code>backoff = (backoff * 3).min(90);</code> และ <code>while backoff &lt; 90</code></div></details>
+<h3>ก.5 <code>match</code> — ตัวเลือกหลายทางที่คอมไพเลอร์ช่วยตรวจ</h3>
+<p><code>match</code> คล้าย <code>switch</code> ของ C แต่ <b>ต้องครอบคลุมทุกกรณี</b> (ลืมกรณีไหน คอมไพล์ไม่ผ่าน) และจับคู่รูปแบบซับซ้อนได้:</p>
+<pre><code><span class="k">fn</span> classify_marker(next: u8) -&gt; &amp;'<span class="k">static</span> str {
+    <span class="k">match</span> next {
+        0x00 =&gt; <span class="p">"ไบต์ FF ธรรมดา (stuffed)"</span>,
+        0xD0..=0xD7 =&gt; <span class="p">"restart marker"</span>, <span class="c">//  ช่วงค่า</span>
+        0xFF =&gt; <span class="p">"fill byte"</span>,
+        0xD9 =&gt; <span class="p">"จบภาพ (EOI)"</span>,
+        _ =&gt; <span class="p">"❌ marker ผิด = บิตพลิก"</span>, <span class="c">//    _ = อย่างอื่นทั้งหมด (match ต้องครอบคลุมทุกกรณี)</span>
+    }
+}</code></pre>
+<p><b>match ทูเพิล</b> — ตัดสินใจจากหลายค่าพร้อมกัน ตัวอย่างจริงจาก <code>main.rs</code>:</p>
+<pre><code><span class="k">let</span> action = <span class="k">match</span> (saved, force_setup) {
+    (<span class="k">Some</span>(ssid), <span class="k">false</span>) =&gt; format!(<span class="p">"ต่อ Wi-Fi '{ssid}'"</span>),
+    _ =&gt; <span class="p">"เปิดหน้าตั้งค่า"</span>.to_string(),
+};</code></pre>
+<p><b>guard</b> (<code>if</code> ใน match) — จาก <code>camera::init_camera</code>:</p>
+<pre><code><span class="k">match</span> result {
+    <span class="k">Ok</span>(()) =&gt; println!(<span class="p">"สำเร็จ"</span>),
+    <span class="k">Err</span>(e) <span class="k">if</span> attempt &lt; ATTEMPTS =&gt; println!(<span class="p">"ครั้งที่ {attempt}: {e} → ลองใหม่"</span>),
+    <span class="k">Err</span>(e) =&gt; println!(<span class="p">"ครั้งที่ {attempt}: {e} → ยอมแพ้"</span>),
+}</code></pre>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a05_match</code></p>
+<h3>ก.6 <code>struct</code> และ <code>impl</code> — สร้างชนิดข้อมูลของเราเอง</h3>
+<p><code>struct</code> = กลุ่มข้อมูล, <code>impl</code> = ฟังก์ชันที่ผูกกับมัน รูปแบบที่ใช้ทั้งโปรเจกต์ (<code>WifiStore</code>, <code>CameraSettings</code>):</p>
+<pre><code>#[derive(Debug, Clone, PartialEq)]
+<span class="k">struct</span> WifiCredentials {
+    ssid: String,
+    password: String,
+}
+
+<span class="k">impl</span> WifiCredentials {
+    <span class="c">/// associated function (ไม่มี self) — เรียกด้วย WifiCredentials::new(...)</span>
+    <span class="c">/// ธรรมเนียม: ตัวสร้างชื่อ new และคืน Self</span>
+    <span class="k">fn</span> new(ssid: &amp;str, password: &amp;str) -&gt; <span class="k">Self</span> {
+        <span class="k">Self</span> { ssid: ssid.to_owned(), password: password.to_owned() }
+    }
+
+    <span class="c">/// method อ่านอย่างเดียว: &amp;self</span>
+    <span class="k">fn</span> is_open(&amp;<span class="k">self</span>) -&gt; bool {
+        <span class="k">self</span>.password.is_empty()
+    }
+
+    <span class="c">/// method ที่แก้ค่า: &amp;mut self</span>
+    <span class="k">fn</span> forget(&amp;<span class="k">mut</span> <span class="k">self</span>) {
+        <span class="k">self</span>.ssid.clear();
+        <span class="k">self</span>.password.clear();
+    }
+}</code></pre>
+<table>
+<tr><th>เขียนว่า</th><th>แปลว่า</th><th>เรียกด้วย</th></tr>
+<tr><td><code>fn new(..) -&gt; Self</code></td><td>ไม่มี self = ฟังก์ชันของชนิด (ตัวสร้าง)</td><td><code>WifiCredentials::new(..)</code></td></tr>
+<tr><td><code>fn is_open(&amp;self)</code></td><td>ยืมอ่าน</td><td><code>creds.is_open()</code></td></tr>
+<tr><td><code>fn forget(&amp;mut self)</code></td><td>ยืมแก้ (ตัวแปรต้องเป็น <code>mut</code>)</td><td><code>creds.forget()</code></td></tr>
+<tr><td><code>fn into_x(self)</code></td><td>รับตัวไปเลย (ใช้ต่อไม่ได้)</td><td><code>req.into_ok_response()</code></td></tr>
+</table>
+<p><b>tuple struct</b> <code>struct WifiStore(Arc&lt;Mutex&lt;EspNvs&gt;&gt;);</code> — field ไม่มีชื่อ เข้าถึงด้วย <code>self.0</code> ใช้ห่อชนิดอื่นให้มีชื่อและเมธอดของเราเอง</p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a06_struct_impl</code></p>
+<details class="try"><summary>✍️ ลองทำ: เพิ่มเมธอด fps(&self, secs: f32) -> f32 ให้ StreamStats</summary><div><code>fn fps(&amp;self, secs: f32) -&gt; f32 { self.frames as f32 / secs }</code></div></details>
+<h3>ก.7 <code>enum</code> — ค่าที่เป็นได้อย่างใดอย่างหนึ่ง</h3>
+<p>enum ของ Rust แต่ละแบบ <b>เก็บข้อมูลต่างกันได้</b> — เหมาะมากกับ <b>state machine</b> ซึ่งเป็นหัวใจของงาน IoT (บอร์ดอยู่ในสถานะไหน ต้องทำอะไรต่อ):</p>
+<pre><code>#[derive(Debug, Clone, PartialEq)]
+<span class="k">enum</span> WifiState {
+    Connecting { attempt: u32 },
+    Connected([u8; 4]), <span class="c">//  IP address</span>
+    SetupMode,
+}
+
+<span class="k">impl</span> WifiState {
+    <span class="c">/// state machine: สถานะถัดไปขึ้นกับสถานะปัจจุบันและเหตุการณ์</span>
+    <span class="k">fn</span> next(<span class="k">self</span>, got_ip: Option&lt;[u8; 4]&gt;) -&gt; WifiState {
+        <span class="k">match</span> (<span class="k">self</span>, got_ip) {
+            (WifiState::Connecting { .. }, <span class="k">Some</span>(ip)) =&gt; WifiState::Connected(ip),
+            (WifiState::Connecting { attempt }, <span class="k">None</span>) <span class="k">if</span> attempt &lt; 5 =&gt; WifiState::Connecting { attempt: attempt + 1 },
+            (WifiState::Connecting { .. }, <span class="k">None</span>) =&gt; WifiState::SetupMode,
+            (state, _) =&gt; state, <span class="c">// สถานะอื่นไม่เปลี่ยน</span>
+        }
+    }
+
+    <span class="k">fn</span> led_pattern(&amp;<span class="k">self</span>) -&gt; &amp;'<span class="k">static</span> str {
+        <span class="k">match</span> <span class="k">self</span> {
+            WifiState::Connecting { .. } =&gt; <span class="p">"กระพริบเร็ว"</span>,
+            WifiState::Connected(_) =&gt; <span class="p">"ติดค้าง"</span>,
+            WifiState::SetupMode =&gt; <span class="p">"กระพริบช้า"</span>,
+        }
+    }
+}</code></pre>
+<p><code>Option</code> และ <code>Result</code> ที่ใช้ทุกที่ ก็เป็นแค่ enum ธรรมดา: <code>enum Option&lt;T&gt; { Some(T), None }</code>, <code>enum Result&lt;T, E&gt; { Ok(T), Err(E) }</code></p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a07_enum</code></p>
+<details class="try"><summary>✍️ ลองทำ: เพิ่มสถานะ Disconnected ที่กลับไป Connecting { attempt: 1 }</summary><div>เพิ่ม <code>Disconnected,</code> ใน enum, เพิ่มแขน <code>(WifiState::Disconnected, _) =&gt; WifiState::Connecting { attempt: 1 },</code> และ LED ใน <code>led_pattern</code> (คอมไพเลอร์จะเตือนถ้าลืม!)</div></details>
+<h3>ก.8 <code>Option</code>, <code>Result</code> และ <code>?</code></h3>
+<p>Rust ไม่มี <code>null</code> และไม่มี exception — ค่าที่อาจไม่มีใช้ <code>Option</code>, งานที่อาจล้มเหลวใช้ <code>Result</code> คอมไพเลอร์บังคับให้จัดการทุกครั้ง</p>
+<pre><code><span class="c">/// คืน Result: อาจล้มเหลว — ? ส่ง error ออกไปทันที</span>
+<span class="k">fn</span> parse_val(query: &amp;str) -&gt; Result&lt;i32&gt; {
+    <span class="k">let</span> text = param(query, <span class="p">"val"</span>).context(<span class="p">"ไม่มี val"</span>)?; <span class="c">//   Option -&gt; Result ด้วย context</span>
+    <span class="k">let</span> val: i32 = text.parse().with_context(|| format!(<span class="p">"'{text}' ไม่ใช่ตัวเลข"</span>))?;
+    <span class="k">if</span> !(-2..=2).contains(&amp;val) {
+        bail!(<span class="p">"val={val} ต้องอยู่ระหว่าง -2..2"</span>); <span class="c">//  = return Err(anyhow!(...))</span>
+    }
+    <span class="k">Ok</span>(val)
+}</code></pre>
+<table>
+<tr><th>เขียน</th><th>ทำอะไร</th></tr>
+<tr><td><code>x?</code></td><td>ถ้า Err/None → return ออกจากฟังก์ชันทันที, ถ้า Ok/Some → ได้ค่าข้างใน</td></tr>
+<tr><td><code>x.unwrap_or(ค่าสำรอง)</code></td><td>ได้ค่า หรือค่าสำรอง</td></tr>
+<tr><td><code>x.map(|v| ...)</code></td><td>แปลงค่าข้างใน (ถ้ามี)</td></tr>
+<tr><td><code>x.and_then(|v| ...)</code></td><td>ต่อด้วยงานที่คืน Option/Result อีกชั้น</td></tr>
+<tr><td><code>x.context("...")?</code></td><td>(anyhow) แนบคำอธิบาย และแปลง Option → Result</td></tr>
+<tr><td><code>if let Some(v) = x { }</code></td><td>ทำเฉพาะเมื่อมีค่า</td></tr>
+<tr><td><code>let Some(v) = x else { return ... };</code></td><td>ไม่มีค่า → ออกเลย, มีค่า → ใช้ <code>v</code> ต่อได้ทั้งฟังก์ชัน</td></tr>
+<tr><td><code>cond.then_some(v)</code></td><td>bool → Option</td></tr>
+<tr><td><code>x.unwrap()</code></td><td>"มั่นใจว่าไม่พัง" ถ้าพัง = panic (บน ESP32 = รีบูต)</td></tr>
+</table>
+<pre><code><span class="c">/// let else: ถ้าไม่ตรง pattern ให้ออกจากฟังก์ชันเลย (เหมือน /reg handler)</span>
+<span class="k">fn</span> register_addr(query: &amp;str) -&gt; Result&lt;u16&gt; {
+    <span class="k">let</span> <span class="k">Some</span>(text) = param(query, <span class="p">"addr"</span>) <span class="k">else</span> {
+        bail!(<span class="p">"need addr"</span>);
+    };
+    <span class="k">let</span> hex = text.trim_start_matches(<span class="p">"0x"</span>);
+    <span class="k">Ok</span>(u16::from_str_radix(hex, 16)?) <span class="c">//  error ของ std แปลงเป็น anyhow ให้อัตโนมัติด้วย ?</span>
+}</code></pre>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a08_option_result</code></p>
+<h3>ก.9 Ownership และ Borrowing — หัวใจของ Rust</h3>
+<p>นี่คือสิ่งที่ทำให้ Rust ต่างจากภาษาอื่น และเป็นเหตุผลที่ Rust เหมาะกับ IoT: <b>ปลอดภัยเรื่องหน่วยความจำโดยไม่ต้องมี garbage collector</b> (ไม่มีการหยุดเก็บขยะกลางคัน เหมาะกับงาน real-time)</p>
+<div class="box key"><b>กฎ 3 ข้อ</b>
+<b>1.</b> ทุกค่ามีเจ้าของคนเดียว<br>
+<b>2.</b> เจ้าของออกจาก scope → ค่าถูกทำลายทันที (คืน RAM, ปิดเซิร์ฟเวอร์, ปล่อยล็อก)<br>
+<b>3.</b> ยืมได้: <b>อ่าน (<code>&amp;</code>) กี่คนก็ได้ หรือ แก้ (<code>&amp;mut</code>) ได้คนเดียว</b> ไม่พร้อมกัน</div>
+<pre><code><span class="c">// ---- move ----</span>
+<span class="k">let</span> a = String::from(<span class="p">"ESP32-CAM"</span>);
+<span class="k">let</span> b = a; <span class="c">//                         ย้ายเจ้าของจาก a ไป b</span>
+<span class="c">// println!("{a}");                    ❌ E0382: borrow of moved value: `a`</span>
+println!(<span class="p">"b = {b}"</span>);
+
+<span class="c">// ชนิดเล็กๆ (ตัวเลข, bool) เป็น Copy: คัดลอกแทนการย้าย</span>
+<span class="k">let</span> x = 5;
+<span class="k">let</span> y = x;
+println!(<span class="p">"x={x} y={y} (ใช้ได้ทั้งคู่)"</span>);</code></pre>
+<pre><code><span class="c">// ---- อ่านหลายคน หรือ แก้คนเดียว ----</span>
+<span class="k">let</span> <span class="k">mut</span> frames = vec![1, 2, 3];
+<span class="k">let</span> first = &amp;frames[0];
+<span class="c">// frames.push(4);                     ❌ E0502: ยังมีคนยืมอ่าน (first) อยู่ แก้ไม่ได้</span>
+println!(<span class="p">"first = {first}"</span>); <span class="c">//       หลังบรรทัดนี้ first ไม่ถูกใช้อีก = คืนการยืมแล้ว</span>
+frames.push(4); <span class="c">//                    ✅ ตอนนี้แก้ได้</span>
+println!(<span class="p">"frames = {frames:?}"</span>);</code></pre>
+<p><b>ทำไม <code>main.rs</code> ต้องเก็บ <code>let _web = ...</code></b> — ตัวอย่างนี้ใช้ <code>Drop</code> พิมพ์ข้อความตอนค่าถูกทำลาย ให้เห็นกฎข้อ 2 ชัดๆ:</p>
+<pre><code><span class="c">// ---- scope และ Drop: ทำไม main.rs ต้องเก็บ _web ไว้ ----</span>
+println!(<span class="p">"ไม่เก็บไว้ในตัวแปร:"</span>);
+start(80); <span class="c">//                         ค่าไม่มีเจ้าของ → ถูกปิดทันที!</span>
+println!(<span class="p">"เก็บไว้ในตัวแปร:"</span>);
+<span class="k">let</span> _web = start(81);
+{
+    <span class="k">let</span> _temp = start(82);
+    println!(<span class="p">"  ...อยู่ใน block"</span>);
+} <span class="c">//                                  _temp ถูกปิดตรงนี้</span></code></pre>
+<pre><code>  [server :80 เริ่ม]
+  [server :80 ถูกปิด]     <span class="c">← ไม่เก็บในตัวแปร ถูกปิดทันที!</span>
+  [server :81 เริ่ม]
+  ...</code></pre>
+<p>ในโปรเจกต์: <code>let _web = start_web_server(..)?</code> และ <code>loop {}</code> ไม่ให้ <code>main</code> จบ — ถ้าเขียน <code>let _ = start_web_server(..)</code> (มีแค่ <code>_</code>) เซิร์ฟเวอร์จะถูกปิดทันที เพราะ <code>_</code> ไม่ใช่ตัวแปร</p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a09_ownership</code></p>
+<details class="try"><summary>✍️ ลองทำ: เอาคอมเมนต์ออกจากบรรทัด ❌ ทีละบรรทัด แล้วอ่าน error ของคอมไพเลอร์</summary><div>คอมไพเลอร์ Rust อธิบายดีมาก: บอกว่าย้ายไปที่บรรทัดไหน และแนะนำวิธีแก้ (เช่น <code>.clone()</code>) — <b>การอ่าน error ให้เข้าใจคือทักษะหลักของ Rust</b></div></details>
+<h3>ก.10 Closure และ Iterator</h3>
+<p><b>closure</b> <code>|พารามิเตอร์| ร่างกาย</code> = ฟังก์ชันไม่มีชื่อที่ "จับ" ตัวแปรรอบตัวได้ handler ของเว็บทุกตัวในโปรเจกต์คือ closure:</p>
+<pre><code>server.fn_handler(<span class="p">"/status"</span>, Method::Get, |req| {   <span class="c">// |req| = closure รับ request</span>
+    <span class="k">let</span> json = camera_control::status_json();
+    req.into_ok_response()?.write_all(json.as_bytes())?;
+    <span class="k">Ok</span>::&lt;(), anyhow::Error&gt;(())
+})?;</code></pre>
+<pre><code><span class="c">// move: ย้ายตัวแปรเข้าไปเป็นของ closure (จำเป็นเมื่อส่งไป thread หรือ handler ของเว็บ)</span>
+<span class="k">let</span> ssid = String::from(<span class="p">"MyHome"</span>);
+<span class="k">let</span> handler = <span class="k">move</span> || format!(<span class="p">"connected to {ssid}"</span>);
+<span class="c">// println!("{ssid}");    ❌ ssid ถูกย้ายเข้า closure แล้ว</span>
+println!(<span class="p">"{}"</span>, handler());</code></pre>
+<p><code>move</code> จำเป็นเมื่อ closure ต้องอยู่นานกว่าฟังก์ชันที่สร้างมัน (thread, handler ของเว็บ) — เช่น handler <code>/control</code> ใช้ <code>move |req|</code> เพื่อย้าย <code>cam: CameraSettings</code> เข้าไป</p>
+<p><b>iterator</b> — ต่อขั้นตอนเป็นสาย อ่านจากบนลงล่าง ตัวอย่างจริงจาก <code>http_server.rs</code> พร้อมค่าระหว่างทาง:</p>
+<pre><code><span class="k">let</span> query = <span class="p">"var=quality&amp;val=10&amp;debug"</span>;
+<span class="k">let</span> val = query
+    .split('&amp;') <span class="c">//                    "var=quality", "val=10", "debug"</span>
+    .filter_map(|kv| kv.split_once('=')) <span class="c">// ("var","quality"), ("val","10")   (ตัด "debug" ทิ้ง)</span>
+    .find(|(k, _)| *k == <span class="p">"val"</span>) <span class="c">//    Some(("val","10"))</span>
+    .map(|(_, v)| v); <span class="c">//              Some("10")</span></code></pre>
+<pre><code><span class="c">// map / filter / sum / collect</span>
+<span class="k">let</span> frame_sizes = [24_000usize, 23_500, 0, 25_100, 22_900];
+<span class="k">let</span> ok: Vec&lt;usize&gt; = frame_sizes.iter().copied().filter(|&amp;n| n &gt; 0).collect();
+<span class="k">let</span> total: usize = ok.iter().sum();
+<span class="k">let</span> kb: Vec&lt;String&gt; = ok.iter().map(|n| format!(<span class="p">"{}KB"</span>, n / 1024)).collect();
+println!(<span class="p">"ok={} total={} KB list={}"</span>, ok.len(), total / 1024, kb.join(<span class="p">","</span>));</code></pre>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a10_closures_iterators</code></p>
+<h3>ก.11 Trait และ Generic</h3>
+<p><b>trait</b> = "สัญญา" ว่าชนิดนี้ทำอะไรได้ ในงาน IoT ใช้มากเมื่อมีอุปกรณ์หลายรุ่นแต่อยากเรียกแบบเดียวกัน (driver ของ <code>esp-idf-hal</code> ก็ออกแบบด้วย trait):</p>
+<pre><code><span class="k">trait</span> Sensor {
+    <span class="k">fn</span> name(&amp;<span class="k">self</span>) -&gt; &amp;str;
+    <span class="k">fn</span> read(&amp;<span class="k">mut</span> <span class="k">self</span>) -&gt; Result&lt;f32&gt;;
+
+    <span class="c">/// method ที่มีโค้ดให้แล้ว (default) — ชนิดที่ implement จะได้ไปฟรี</span>
+    <span class="k">fn</span> read_or(&amp;<span class="k">mut</span> <span class="k">self</span>, fallback: f32) -&gt; f32 {
+        <span class="k">self</span>.read().unwrap_or(fallback)
+    }
+}
+
+<span class="k">struct</span> Sht30 {
+    calls: u32,
+}
+<span class="k">impl</span> Sensor <span class="k">for</span> Sht30 {
+    <span class="k">fn</span> name(&amp;<span class="k">self</span>) -&gt; &amp;str {
+        <span class="p">"SHT30 อุณหภูมิ"</span>
+    }
+    <span class="k">fn</span> read(&amp;<span class="k">mut</span> <span class="k">self</span>) -&gt; Result&lt;f32&gt; {
+        <span class="k">self</span>.calls += 1;
+        <span class="k">Ok</span>(30.0 + <span class="k">self</span>.calls <span class="k">as</span> f32 * 0.5)
+    }
+}
+
+<span class="k">struct</span> LightSensor;
+<span class="k">impl</span> Sensor <span class="k">for</span> LightSensor {
+    <span class="k">fn</span> name(&amp;<span class="k">self</span>) -&gt; &amp;str {
+        <span class="p">"แสง"</span>
+    }
+    <span class="k">fn</span> read(&amp;<span class="k">mut</span> <span class="k">self</span>) -&gt; Result&lt;f32&gt; {
+        anyhow::bail!(<span class="p">"I2C timeout"</span>)
+    }
+}</code></pre>
+<pre><code><span class="c">/// generic: ใช้กับ "T ชนิดใดก็ได้ที่เป็น Sensor" — คอมไพเลอร์สร้างโค้ดแยกให้แต่ละชนิด (เร็ว)</span>
+<span class="k">fn</span> log_reading&lt;T: Sensor&gt;(sensor: &amp;<span class="k">mut</span> T) {
+    <span class="k">match</span> sensor.read() {
+        <span class="k">Ok</span>(v) =&gt; println!(<span class="p">"{}: {v:.1}"</span>, sensor.name()),
+        <span class="k">Err</span>(e) =&gt; println!(<span class="p">"{}: error {e}"</span>, sensor.name()),
+    }
+}</code></pre>
+<table>
+<tr><th>เขียน</th><th>ความหมาย</th></tr>
+<tr><td><code>fn f&lt;T: Sensor&gt;(s: &amp;mut T)</code></td><td>generic: สร้างโค้ดแยกให้แต่ละชนิดตอนคอมไพล์ (เร็วที่สุด)</td></tr>
+<tr><td><code>fn f(s: impl Sensor)</code></td><td>แบบย่อของข้างบน</td></tr>
+<tr><td><code>Box&lt;dyn Sensor&gt;</code></td><td>เลือกตอนรัน: เก็บหลายชนิดในลิสต์เดียวได้</td></tr>
+<tr><td><code>#[derive(Debug, Clone)]</code></td><td>ให้คอมไพเลอร์ implement trait มาตรฐานให้</td></tr>
+</table>
+<p>trait ที่เจอในโปรเจกต์: <code>Clone</code>, <code>Debug</code>, <code>Default</code>, <code>Write</code> (<code>write_all</code>), <code>Drop</code>, <code>Send</code>/<code>Sync</code> (ส่งข้าม thread ได้ — <code>Arc&lt;Mutex&gt;</code> ทำให้ Wi-Fi เป็น Sync)</p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a11_traits</code></p>
+<details class="try"><summary>✍️ ลองทำ: เพิ่มเซนเซอร์ Battery ที่อ่านได้ 3.7 แล้วใส่ใน Vec</summary><div><code>struct Battery; impl Sensor for Battery { fn name(&amp;self) -&gt; &amp;str { "แบตเตอรี่" } fn read(&amp;mut self) -&gt; Result&lt;f32&gt; { Ok(3.7) } }</code> แล้ว <code>Box::new(Battery)</code></div></details>
+<h3>ก.12 Thread, <code>Arc&lt;Mutex&gt;</code>, Atomic, Channel</h3>
+<p>ESP32 มี 2 คอร์ และ FreeRTOS รันหลาย task พร้อมกัน — ในโปรเจกต์มี thread ตรวจ Wi-Fi, task ของเว็บเซิร์ฟเวอร์ 2 ตัว และ main ทั้งหมดแตะ Wi-Fi ตัวเดียวกัน Rust <b>ไม่ยอมคอมไพล์</b> ถ้าแชร์ข้อมูลข้าม thread แบบไม่ปลอดภัย</p>
+<pre><code><span class="k">let</span> monitor = {
+    <span class="k">let</span> wifi = wifi.clone(); <span class="c">//        สำเนา "ตัวชี้" สำหรับ thread นี้</span>
+    thread::Builder::new()
+        .name(<span class="p">"wifi-monitor"</span>.into())
+        .stack_size(16 * 1024) <span class="c">//      บน ESP32 ต้องกำหนดเองเสมอ (RAM น้อย)</span>
+        .spawn(<span class="k">move</span> || {
+            <span class="k">for</span> _ <span class="k">in</span> 0..3 {
+                {
+                    <span class="k">let</span> <span class="k">mut</span> w = wifi.lock().unwrap(); <span class="c">// ล็อก</span>
+                    <span class="k">if</span> !w.connected {
+                        w.connected = <span class="k">true</span>;
+                        w.reconnects += 1;
+                        println!(<span class="p">"[monitor] ต่อใหม่แล้ว"</span>);
+                    }
+                } <span class="c">//                    ล็อกถูกปล่อยตรงนี้ (w หมด scope) — อย่าถือล็อกตอน sleep!</span>
+                thread::sleep(Duration::from_millis(30));
+            }
+        })
+        .unwrap()
+};</code></pre>
+<table>
+<tr><th>เครื่องมือ</th><th>ใช้เมื่อ</th><th>ในโปรเจกต์</th></tr>
+<tr><td><code>Arc&lt;Mutex&lt;T&gt;&gt;</code></td><td>แชร์ของชิ้นใหญ่ ทีละ thread</td><td><code>SharedWifi</code>, <code>WifiStore</code>, <code>CameraSettings</code></td></tr>
+<tr><td><code>AtomicI32</code></td><td>ตัวเลขตัวเดียว ไม่ต้องล็อก</td><td><code>DRIVE</code>, <code>AF</code> ใน <code>camera_control.rs</code></td></tr>
+<tr><td><code>mpsc::channel</code></td><td>ส่งข้อมูลเป็นคิวระหว่าง thread</td><td>(แบบฝึก: thread อ่านเซนเซอร์ → thread ส่ง MQTT)</td></tr>
+</table>
+<pre><code><span class="k">let</span> (tx, rx) = mpsc::channel::&lt;f32&gt;();
+<span class="k">let</span> sensor = thread::spawn(<span class="k">move</span> || {
+    <span class="k">for</span> i <span class="k">in</span> 0..3 {
+        tx.send(30.0 + i <span class="k">as</span> f32).unwrap();
+        FRAMES_SENT.fetch_add(1, Ordering::Relaxed);
+        thread::sleep(Duration::from_millis(5));
+    }
+    <span class="c">// tx ถูกทำลายตรงนี้ → rx รู้ว่าจบ</span>
+});
+<span class="k">for</span> reading <span class="k">in</span> rx {
+    println!(<span class="p">"[main] ได้ค่า {reading} °C"</span>);
+}</code></pre>
+<div class="box warn"><b>อย่าถือล็อกนาน</b> ล็อก <code>Mutex</code> ถูกปล่อยเมื่อตัวแปรหมด scope ใส่ block <code>{ }</code> ครอบให้สั้นที่สุด ถ้าถือล็อกระหว่าง <code>sleep</code> thread อื่นจะค้างรอ (และถ้า 2 thread รอล็อกของกันและกัน = deadlock ค้างทั้งบอร์ด)</div>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a12_threads</code></p>
+<h3>ก.13 Macro — ชื่อที่ลงท้ายด้วย <code>!</code></h3>
+<p>macro ทำงานตอนคอมไพล์ รับโค้ดเข้าไปแล้วขยายเป็นโค้ดอื่น ใช้ลดโค้ดซ้ำ ตัวอย่างนี้จำลอง <code>call!</code> ใน <code>camera_control.rs</code> ที่ช่วยให้ไม่ต้องเขียน match ซ้ำ 30 ครั้ง:</p>
+<pre><code>macro_rules! call {
+    ($sensor:expr, $f:ident $(, $a:expr)*) =&gt; {
+        <span class="k">match</span> $sensor.$f {
+            <span class="k">Some</span>(f) =&gt; f($($a),*),
+            <span class="k">None</span> =&gt; {
+                println!(<span class="p">"ไม่รองรับ {}"</span>, stringify!($f)); <span class="c">// stringify! = แปลงชื่อเป็นข้อความ</span>
+                -1
+            }
+        }
+    };
+}</code></pre>
+<table>
+<tr><th>pattern</th><th>รับอะไร</th></tr>
+<tr><td><code>$x:expr</code></td><td>นิพจน์ เช่น <code>val</code>, <code>1 + 2</code></td></tr>
+<tr><td><code>$f:ident</code></td><td>ชื่อ เช่น <code>set_brightness</code></td></tr>
+<tr><td><code>$(...)*</code></td><td>ซ้ำ 0 ครั้งขึ้นไป (<code>+</code> = 1 ครั้งขึ้นไป)</td></tr>
+</table>
+<p>macro มาตรฐานที่ใช้ในโปรเจกต์: <code>println!</code>/<code>info!</code>/<code>warn!</code> (log), <code>format!</code>, <code>bail!</code> (anyhow), <code>include_str!</code> (ฝังไฟล์ index.html), <code>concat!</code>, <code>matches!</code>, <code>vec!</code></p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a13_macros</code></p>
+<h3>ก.14 <code>unsafe</code> และการเรียกโค้ด C (FFI)</h3>
+<p>ไดรเวอร์กล้องเขียนด้วยภาษา C Rust มองเห็นผ่าน "bindings" ที่สร้างอัตโนมัติ: ฟังก์ชันของ C กลายเป็น <code>unsafe fn</code>, pointer เป็น <code>*mut T</code>, ฟังก์ชันที่อาจไม่มีเป็น <code>Option&lt;fn&gt;</code> ตัวอย่างนี้จำลองโครงสร้าง <code>sensor_t</code> ให้รันบน PC:</p>
+<pre><code><span class="c">/// ห่อ unsafe ไว้ในฟังก์ชันที่ "ปลอดภัย": ตรวจทุกอย่างก่อน แล้วคืน Result</span>
+<span class="k">fn</span> set_brightness(ready: bool, level: i32) -&gt; Result&lt;(), String&gt; {
+    <span class="k">let</span> s = esp_camera_sensor_get(ready);
+    <span class="k">if</span> s.is_null() {
+        <span class="k">return</span> <span class="k">Err</span>(<span class="p">"กล้องยังไม่ได้เริ่มทำงาน"</span>.into()); <span class="c">//   1) ตรวจ null ก่อนใช้</span>
+    }
+    <span class="k">let</span> <span class="k">Some</span>(f) = (<span class="k">unsafe</span> { (*s).set_brightness }) <span class="k">else</span> {
+        <span class="k">return</span> <span class="k">Err</span>(<span class="p">"ไม่รองรับ"</span>.into()); <span class="c">//                 2) ตรวจว่าไดรเวอร์มีฟังก์ชันนี้</span>
+    };
+    <span class="k">let</span> rc = <span class="k">unsafe</span> { f(s, level) }; <span class="c">//                      3) เรียก C</span>
+    <span class="k">if</span> rc != 0 {
+        <span class="k">return</span> <span class="k">Err</span>(format!(<span class="p">"rc={rc}"</span>)); <span class="c">//                   4) แปลงรหัส error ของ C เป็น Result</span>
+    }
+    <span class="k">Ok</span>(())
+}</code></pre>
+<div class="box key"><b>สูตรห่อ unsafe (ใช้ทั้ง camera.rs และ camera_control.rs)</b>
+<b>1.</b> ตรวจ pointer null ก่อน (<code>is_null()</code> หรือ <code>as_ref()</code>)<br>
+<b>2.</b> ตรวจว่าไดรเวอร์มีฟังก์ชันนั้น (<code>Option&lt;fn&gt;</code>)<br>
+<b>3.</b> เรียก C ใน block <code>unsafe { }</code> ที่เล็กที่สุด<br>
+<b>4.</b> แปลงรหัส error ของ C เป็น <code>Result</code> — โค้ดส่วนอื่นจะไม่ต้องเห็น <code>unsafe</code> เลย</div>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a14_unsafe_ffi</code></p>
+<h3>ก.15 Module, <code>pub</code>, <code>use</code></h3>
+<p>(บท 8 อธิบายการแยกไฟล์แล้ว) ตัวอย่างนี้เขียนหลาย module ในไฟล์เดียวด้วย <code>mod ชื่อ { }</code> ให้เห็นกฎการมองเห็น: <b>ทุกอย่างเป็นส่วนตัวโดยปริยาย</b> ต้องใส่ <code>pub</code> ถึงจะใช้จากข้างนอกได้ — รวมถึง field ของ struct</p>
+<pre><code><span class="k">mod</span> wifi_store {
+    #[derive(Debug)]
+    <span class="k">pub</span> <span class="k">struct</span> WifiCredentials {
+        <span class="k">pub</span> ssid: String, <span class="c">//          field ก็ต้อง pub ถึงจะเข้าถึงจากข้างนอกได้</span>
+        password: String, <span class="c">//          ซ่อนไว้: ข้างนอกอ่านไม่ได้</span>
+    }
+    <span class="k">impl</span> WifiCredentials {
+        <span class="k">pub</span> <span class="k">fn</span> new(ssid: &amp;str, password: &amp;str) -&gt; <span class="k">Self</span> {
+            <span class="k">Self</span> { ssid: ssid.into(), password: password.into() }
+        }
+        <span class="k">pub</span> <span class="k">fn</span> has_password(&amp;<span class="k">self</span>) -&gt; bool {
+            !<span class="k">self</span>.password.is_empty()
+        }
+    }
+}</code></pre>
+<p><code>use crate::wifi::SharedWifi</code> = ตั้งชื่อย่อ, <code>crate::</code> = เริ่มจาก main.rs, <code>super::</code> = module แม่</p>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a15_modules</code></p>
+<h3>ก.16 ออกแบบ error</h3>
+<p>โปรเจกต์นี้ใช้ <code>anyhow::Result</code> เกือบทั้งหมด (สะดวก: รวม error ทุกชนิด + แนบ context ได้) แต่ถ้าผู้เรียกต้อง <b>แยกจัดการแต่ละกรณี</b> ให้สร้าง enum error เอง:</p>
+<pre><code>#[derive(Debug)]
+<span class="k">enum</span> CameraError {
+    NotStarted,
+    Unsupported(&amp;'<span class="k">static</span> str),
+    Driver { op: &amp;'<span class="k">static</span> str, code: i32 },
+}
+
+<span class="c">// Display = ข้อความสำหรับคนอ่าน</span>
+<span class="k">impl</span> fmt::Display <span class="k">for</span> CameraError {
+    <span class="k">fn</span> fmt(&amp;<span class="k">self</span>, f: &amp;<span class="k">mut</span> fmt::Formatter) -&gt; fmt::Result {
+        <span class="k">match</span> <span class="k">self</span> {
+            CameraError::NotStarted =&gt; write!(f, <span class="p">"กล้องยังไม่ได้เริ่มทำงาน"</span>),
+            CameraError::Unsupported(what) =&gt; write!(f, <span class="p">"ไม่รองรับ {what}"</span>),
+            CameraError::Driver { op, code } =&gt; write!(f, <span class="p">"{op} ล้มเหลว รหัส 0x{code:x}"</span>),
+        }
+    }
+}
+<span class="c">// ทำให้เป็น error มาตรฐาน → ใช้กับ anyhow และ ? ได้</span>
+<span class="k">impl</span> std::error::Error <span class="k">for</span> CameraError {}</code></pre>
+<pre><code><span class="c">// จัดการ error ของเราเองแบบแยกกรณี</span>
+<span class="k">for</span> mhz <span class="k">in</span> [10, 20, 0] {
+    <span class="k">match</span> esp_camera_init(mhz) {
+        <span class="k">Ok</span>(()) =&gt; println!(<span class="p">"{mhz} MHz: ok"</span>),
+        <span class="k">Err</span>(CameraError::Driver { code: 0x106, .. }) =&gt; println!(<span class="p">"{mhz} MHz: 0x106 → ตรวจผังขา/XCLK"</span>),
+        <span class="k">Err</span>(e) =&gt; println!(<span class="p">"{mhz} MHz: {e}"</span>),
+    }
+}
+println!(<span class="p">"{}"</span>, set_zoom().unwrap_err());</code></pre>
+<table>
+<tr><th>เลือกใช้</th><th>เมื่อ</th><th>ในโปรเจกต์</th></tr>
+<tr><td><code>?</code></td><td>ส่งต่อให้ผู้เรียกตัดสินใจ (บ่อยที่สุด)</td><td>เกือบทุกฟังก์ชัน</td></tr>
+<tr><td><code>match</code></td><td>จัดการเองแต่ละกรณี</td><td><code>main.rs</code>: กล้องเสีย แต่ยังเปิดเว็บตั้งค่า Wi-Fi</td></tr>
+<tr><td><code>if let Err(e)</code> + <code>warn!</code></td><td>ล้มได้ ไม่สำคัญ ให้ทำงานต่อ</td><td><code>CameraSettings::restore</code></td></tr>
+<tr><td><code>unwrap()</code></td><td>พิสูจน์ได้ว่าไม่พัง</td><td><code>"WIFI_AP_PORTAL".try_into().unwrap()</code></td></tr>
+</table>
+<p class="file">▶ รันเอง: <code>cd rust-practice</code> แล้ว <code>cargo run --example a16_errors</code></p>
+<h3>ก.17 Error ของคอมไพเลอร์ที่เจอบ่อย และวิธีแก้</h3>
+<table>
+<tr><th>รหัส</th><th>ข้อความ</th><th>สาเหตุ</th><th>แก้</th></tr>
+<tr><td>E0382</td><td>borrow of moved value</td><td>ใช้ตัวแปรที่ย้ายไปแล้ว</td><td>ส่ง <code>&amp;x</code> แทน, หรือ <code>x.clone()</code></td></tr>
+<tr><td>E0502</td><td>cannot borrow as mutable because it is also borrowed as immutable</td><td>ยืมอ่านค้างอยู่ตอนจะแก้</td><td>แยกเป็น 2 คำสั่ง — ดูตัวอย่างใน <code>a11_traits.rs</code></td></tr>
+<tr><td>E0499</td><td>cannot borrow as mutable more than once</td><td>ยืมแก้ 2 ที่พร้อมกัน</td><td>ทำทีละอย่าง หรือใช้ <code>Mutex</code></td></tr>
+<tr><td>E0308</td><td>mismatched types</td><td>ชนิดไม่ตรง เช่น u8 กับ i32</td><td><code>as</code>, <code>.into()</code>, <code>.parse()</code></td></tr>
+<tr><td>E0599</td><td>no method named ... found</td><td>ลืม <code>use</code> trait (เช่น <code>Write</code>) หรือเรียกบน Option</td><td>เพิ่ม <code>use</code>, หรือ <code>?</code>/<code>unwrap</code> ก่อน</td></tr>
+<tr><td>E0373</td><td>closure may outlive the current function</td><td>closure ใน thread/handler ยืมตัวแปร</td><td>เติม <code>move</code> หน้า closure</td></tr>
+<tr><td>E0277</td><td>`X` cannot be sent between threads safely</td><td>แชร์ข้าม thread แบบไม่ปลอดภัย</td><td>ห่อด้วย <code>Arc&lt;Mutex&lt;X&gt;&gt;</code></td></tr>
+<tr><td>E0603 / E0616</td><td>... is private</td><td>ลืม <code>pub</code></td><td>เติม <code>pub</code> ที่ฟังก์ชัน/field</td></tr>
+<tr><td>—</td><td>unused variable / unused Result</td><td>(warning) ไม่ได้ใช้ค่า</td><td>ใช้มัน, ตั้งชื่อขึ้นต้นด้วย <code>_</code>, หรือ <code>let _ = ...;</code></td></tr>
+</table>
+<div class="box tip"><b>อ่าน error แบบมืออาชีพ</b>
+อ่านบรรทัด <code>error[E....]</code> แรกก่อนเสมอ (error ถัดไปมักเป็นผลพวง) → ดูลูกศร <code>--&gt;</code> บอกไฟล์:บรรทัด → อ่านส่วน <code>help:</code> ที่คอมไพเลอร์แนะนำ → ถ้ายังไม่เข้าใจ รัน <code>rustc --explain E0502</code> จะได้คำอธิบายเต็มพร้อมตัวอย่าง</div>
+
+<h3>ก.18 เส้นทางเรียนต่อ</h3>
+<ol>
+  <li>ทำ "ลองทำ" ทุกข้อในภาคผนวกนี้ แล้วทำแบบฝึกหัดบทที่ 12 บนบอร์ด</li>
+  <li><b>The Rust Book</b> (doc.rust-lang.org/book) — ตำราทางการ อ่านบท 1–10 ก่อน</li>
+  <li><b>Rustlings</b> — แบบฝึกสั้นๆ แก้ให้คอมไพล์ผ่าน (<code>cargo install rustlings</code>)</li>
+  <li><b>The Rust on ESP Book</b> (docs.esp-rs.org/book) — Rust กับ ESP32 โดยเฉพาะ</li>
+  <li>โปรเจกต์ IoT ถัดไป: เพิ่มเซนเซอร์ (เช่น SHT30 ผ่าน I2C) ด้วย trait แบบ ก.11 และส่งค่าผ่าน MQTT ด้วย thread + channel แบบ ก.12</li>
+</ol>
 
 <p style="margin-top:48px;color:var(--muted);font-size:14px">คู่มือนี้เขียนจากโปรเจกต์ <code>learn00</code> — บอร์ด ESP32-D0WDQ6-V3 + OV5640 REV1.2.1, ESP-IDF v5.5.5, esp-idf-svc 0.54</p>
 
